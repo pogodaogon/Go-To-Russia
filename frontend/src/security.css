@@ -1,0 +1,32 @@
+.security {font-size:13px;color:#dfe0ea}
+.security fieldset {border:0;margin:0;padding:0;min-width:0}
+.security nav,.sec-actions,.security article,.security h2 {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.security nav {border-bottom:1px solid #30313b;margin:0 0 20px}
+.security nav button {background:none;color:#979aa9;padding:12px 14px;border:0;border-bottom:2px solid transparent}
+.security nav button[aria-pressed=true] {border-color:#968aff;color:#c5bfff}
+.security button {font:500 12px 'Segoe UI';cursor:pointer}
+.security button:disabled {opacity:.55;cursor:default}
+.security .panel {padding:20px;min-width:0}
+.security article {padding:16px 0;border-top:1px solid #2c2d35;gap:16px;justify-content:space-between}
+.security article>div:first-child {min-width:155px}
+.security article small {display:block;color:#a6a8b7;margin-top:5px;font-size:12px;overflow-wrap:anywhere}
+.security h2 {font-size:16px;margin:0}
+.security p {font-size:13px;color:#a6a8b7;line-height:1.55}
+.security p+h2 {margin-top:24px}
+.security .panel>.sec-actions {margin-bottom:18px;justify-content:space-between}
+.sec-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;align-items:start}
+.sec-form,.sec-form label {display:grid;gap:10px;min-width:0}
+.sec-form p {margin:0 0 5px}
+.sec-form label {color:#b4b6c3}
+.sec-form label.sec-check {display:flex;align-items:center}
+.security input:not([type=checkbox]),.security select {width:100%;height:37px;border:1px solid #383946;border-radius:6px;background:#111217;color:#e5e6f0;padding:0 10px;font:13px 'Segoe UI';flex:auto}
+.security input[type=search] {max-width:320px}
+.security :focus-visible {outline:2px solid #8e80ff}
+.security input[type=checkbox] {accent-color:#8978ff}
+.sec-on,.sec-success {color:#80ddba}
+.sec-off,.sec-error {color:#ffac9e}
+.sec-error,.sec-success {padding:12px 15px;background:#20212a;border-radius:7px;margin-bottom:12px}
+.security .sec-form>.sec-actions {margin-top:8px}
+.shell[data-catalog=false] .catalog-edit,.shell[data-parties=false] .party-edit,
+.shell[data-catalog=false] .address-edit,.shell[data-finance=false] .financial {display:none}
+.shell[data-catalog=false] .address-grid {grid-template-columns:1fr}

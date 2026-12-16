@@ -1,0 +1,34 @@
+.docs { color:#e7e8ee; font-size:13px; padding-bottom:40px }
+.docs h1 { margin:18px 0; font-size:25px; letter-spacing:-.6px }
+.docs h2 { margin:28px 0 12px; font-size:16px }
+.docs p,.docs small,.doc-event span { color:#a5a8b7 }
+.docs small { display:block; margin-top:5px; font-size:11px; line-height:1.55; white-space:normal; overflow-wrap:anywhere; max-width:370px }
+.docs .panel { margin-top:14px; padding:0 }
+.docs .doc-item,.docs .panel.doc-fields { padding:18px }
+.docs fieldset { border:none; padding:0; margin:0; min-width:0 }
+.docs label { color:#afb1bf; font-size:12px; display:grid; gap:7px; min-width:0 }
+.docs input,.docs select,.docs textarea { background:#111217; color:#ececf4; border:1px solid #363741; border-radius:6px; min-width:0; padding:9px 10px; font:13px 'Segoe UI',sans-serif; color-scheme:dark }
+.docs label :is(input,select,textarea) { width:100% }
+.docs :is(input,select,textarea):focus { outline:2px solid #8277ef }
+.docs button { cursor:pointer; font-size:12px }
+.docs button:disabled { cursor:default; opacity:.65 }
+.docs .danger { color:#ff9999 }
+.doc-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:14px }
+.doc-product { grid-column:span 2 }
+.doc-bar,.doc-actions,.doc-links,.doc-event { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+.doc-bar>*:first-child { margin-right:auto }
+.doc-item .doc-bar { margin-bottom:12px }
+.doc-actions { margin:16px 0 }
+.docs .panel>.doc-actions { padding:0 16px }
+.doc-actions>b { margin-left:auto }
+.doc-links button,.doc-number { display:flex; align-items:center; gap:6px; color:#b6adff; border:0; background:none; padding:0; font-weight:600 }
+.doc-links button { margin-top:10px }
+.doc-state { font-size:11px; padding:4px 8px; border-radius:5px; color:#c1c3ce; background:#282931 }
+.doc-state.posted { color:#63dbaa; background:#16352f }
+.doc-state.draft { color:#edc577; background:#372d20 }
+.doc-state.corrected { color:#b5adff; background:#292543 }
+.doc-row { cursor:pointer }
+.docs td,.docs th { padding:13px 15px; height:auto; font-size:12px }
+.doc-total { padding:16px; text-align:right; font-size:16px; font-weight:600 }
+.doc-event { border-top:1px solid #292a31; padding:12px 0; gap:20px; font-size:12px }
+@media(max-width:1050px){.doc-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
