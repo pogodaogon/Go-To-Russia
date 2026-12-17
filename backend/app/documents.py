@@ -172,6 +172,8 @@ def fill(db, doc, draft, actor=None):
             raise HTTPException(422, "Резерв можно использовать только при отгрузке")
         total += amount
         addresses(db, row)
+        if doc.kind == "inventory":
+            row["snapshot"] = str(m.count_balance(db, product, row["source_location_id"]))
     data["total"] = str(total)
     doc.data = data
 
@@ -330,6 +332,12 @@ def post(db, doc, actor):
         raise HTTPException(409, "Можно провести только черновик")
     if doc.kind in ORDERS and not doc.data["counterparty_id"]:
         raise HTTPException(422, "Для заказа выберите контрагента")
+    if doc.kind == "inventory":
+        for row in doc.data["lines"]:
+            product = db.get(m.Product, row["product_id"])
+            if not product:
+                raise HTTPException(409, "Товар больше не существует")
+            m.verify_count(db, product, row["source_location_id"], row.get("snapshot"))
     fill(db, doc, Draft.model_validate(doc.data))
     if doc.replaces_id:
         reverse(db, find(db, doc.replaces_id), actor, doc)
@@ -364,6 +372,12 @@ def quick_movement(db, actor, payload):
 
 
 def quick_inventory(db, actor, counts):
+    # Validate the entire sheet under BEGIN IMMEDIATE before applying any line.
+    for item in counts:
+        product = db.get(m.Product, item.product_id)
+        if not product:
+            raise HTTPException(404, "Товар не найден")
+        m.verify_count(db, product, item.location_id, item.expected)
     lines = [Line(product_id=item.product_id, quantity=item.actual, source_location_id=item.location_id,
                   note=item.note) for item in counts]
     doc = create(db, actor, Draft(kind="inventory", lines=lines))

@@ -224,6 +224,7 @@ def as_decimal(value) -> Decimal:
 
 
 class CountIn(BaseModel):
+    expected: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
     product_id: int
     location_id: int | None = None
     actual: Decimal = Field(ge=0, max_digits=14, decimal_places=3)
@@ -683,6 +684,18 @@ def reserved_quantity(db, product_id):
         Reservation.product_id == product_id, Reservation.status == "active")))
 
 
+def count_balance(db, product, location_id):
+    if location_id is None:
+        return product.quantity
+    return db.scalar(select(LocationStock.quantity).where(
+        LocationStock.product_id == product.id, LocationStock.location_id == location_id)) or Decimal(0)
+
+
+def verify_count(db, product, location_id, expected):
+    if expected is None or count_balance(db, product, location_id) != Decimal(expected):
+        raise HTTPException(409, f"{product.sku}: остаток изменился или устарел. Обновите данные и повторите пересчёт.")
+
+
 def apply_inventory_count(db, payload: CountIn):
     product = db.get(Product, payload.product_id)
     if product is None:
@@ -725,7 +738,7 @@ def apply_inventory_count(db, payload: CountIn):
 
 
 @app.get("/api/inventory/sheet")
-def inventory_sheet(category: str | None = None, location_id: int | None = None,
+def inventory_sheet(category: str | None = None, location_id: int | None = None, product_id: int | None = None,
                     authorization: str | None = Header(default=None)):
     current_user(authorization)
     with Session() as db:
@@ -733,6 +746,8 @@ def inventory_sheet(category: str | None = None, location_id: int | None = None,
         if location_id is not None and location is None:
             raise HTTPException(404, "Адрес хранения не найден")
         query = select(Product).order_by(Product.category, Product.name)
+        if product_id is not None:
+            query = query.where(Product.id == product_id)
         if category:
             query = query.where(Product.category == category)
         products = list(db.scalars(query))
@@ -744,7 +759,7 @@ def inventory_sheet(category: str | None = None, location_id: int | None = None,
                  "category": product.category, "unit": product.unit,
                  "location_id": location_id, "location": location.code if location else None,
                  "expected": balances.get(product.id, Decimal("0")) if location else product.quantity}
-                for product in products if location is None or product.id in balances]
+                for product in products if product_id is not None or location is None or product.id in balances]
 
 
 @app.post("/api/inventory", status_code=201)
@@ -791,6 +806,7 @@ def create_counterparty(payload: CounterpartyIn, authorization: str | None = Hea
     if actor["role"] not in ("admin", "manager", "sales"):
         raise HTTPException(403, "Недостаточно прав для изменения контрагентов")
     with Session.begin() as db:
+        db.execute(text("BEGIN IMMEDIATE"))
         if payload.inn and db.scalar(select(Counterparty).where(Counterparty.inn == payload.inn)):
             raise HTTPException(409, "Контрагент с таким ИНН уже существует")
         c = Counterparty(**payload.model_dump())
@@ -811,6 +827,7 @@ def update_counterparty(counterparty_id: int, payload: CounterpartyPatch,
     if not changes:
         raise HTTPException(422, "Нет полей для изменения")
     with Session.begin() as db:
+        db.execute(text("BEGIN IMMEDIATE"))
         counterparty = db.get(Counterparty, counterparty_id)
         if counterparty is None:
             raise HTTPException(404, "Контрагент не найден")
@@ -860,6 +877,7 @@ def create_product(payload: ProductIn, authorization: str | None = Header(defaul
     if payload.barcode == "":
         payload.barcode = None
     with Session() as db:
+        db.execute(text("BEGIN IMMEDIATE"))
         if db.scalar(select(Product).where(Product.sku == payload.sku)):
             raise HTTPException(409, "Артикул уже существует")
         if payload.barcode and db.scalar(select(Product).where(Product.barcode == payload.barcode)):
@@ -896,6 +914,7 @@ def update_product(product_id: int, payload: ProductPatch, authorization: str | 
     if not actor["finance"] and {"purchase_price", "sale_price"} & changes.keys():
         security.require_finance(actor)
     with Session.begin() as db:
+        db.execute(text("BEGIN IMMEDIATE"))
         product = db.get(Product, product_id)
         if product is None:
             raise HTTPException(404, "Товар не найден")
@@ -945,6 +964,7 @@ def create_location(payload: LocationIn, authorization: str | None = Header(defa
         raise HTTPException(403, "Недостаточно прав для изменения адресов хранения")
     code = "-".join(part for part in (payload.warehouse, payload.rack, payload.shelf, payload.bin) if part)
     with Session() as db:
+        db.execute(text("BEGIN IMMEDIATE"))
         if db.scalar(select(Location).where(Location.code == code)):
             raise HTTPException(409, "Такой адрес хранения уже существует")
         location = Location(**payload.model_dump(), code=code)
