@@ -1,0 +1,36 @@
+.vision{min-width:0}
+.vision>p{font-size:12px;color:var(--muted);margin:12px 0}
+.vision .panel{overflow:hidden;padding:0}
+.vx-bar,.vx-key,.vision button,.vx-side label{display:flex;align-items:center;gap:8px}
+.vx-bar,.vx-key{flex-wrap:wrap;padding:13px 18px;font-size:13px;color:var(--muted)}
+.vx-bar select{width:auto;max-width:100%;color:white;background:#252939;border:1px solid var(--border);padding:8px;border-radius:8px}
+.vx-bar button{margin-left:auto}
+.vx-layout{display:grid;grid-template-columns:minmax(0,1fr) 284px;border-block:1px solid var(--border)}
+.vx-side,.vx-scene{height:clamp(460px,57vh,810px)}
+.vx-scene{position:relative;background:radial-gradient(ellipse,#303955,#101421 80%);overflow:hidden}
+.vx-scene canvas{width:100%;height:100%;display:block;cursor:grab}
+.vx-scene canvas:active{cursor:grabbing}
+.vx-scene small,.vx-scene p{position:absolute;bottom:10px;left:14px;right:14px;color:#c3cae2;pointer-events:none;text-shadow:0 1px 3px black}
+.vx-tools{position:absolute;right:14px;top:14px;display:grid;gap:5px}
+.vx-tools button{border:1px solid #444d69;border-radius:9px;padding:10px;background:#1a2032}
+.vx-side{padding:14px;display:flex;flex-direction:column;gap:12px;border-left:1px solid var(--border);min-width:0}
+.vx-side label{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:0 10px;color:var(--muted)}
+.vx-side input{background:none;border:none;padding:10px 0;width:100%;color:white}
+.vx-detail{background:#24273d;padding:12px;border-radius:10px;max-height:49%;overflow:auto;overflow-wrap:anywhere}
+.vx-detail div{margin-top:9px;border-top:1px solid #393d56;padding-top:7px}
+.vx-detail button{color:#c3bbff;text-align:left;overflow-wrap:anywhere}
+.vx-detail p,.vx-list small{display:block;color:var(--muted);font-size:12px;margin:3px 0}
+.vx-list{overflow:auto;flex:1}
+.vx-list button{width:100%;text-align:left;padding:8px;border-radius:8px}
+.vx-list span,.vx-list small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.vx-side svg{flex-shrink:0}
+.vx-key button{padding:6px;border-radius:7px}
+.vx-key i{width:9px;height:9px;border-radius:50%}
+.vision button:hover,.vision button[aria-pressed=true]{background:#373451;color:white}
+@media(max-width:1100px){
+.vx-layout{grid-template-columns:100%}
+.vx-scene{height:clamp(320px,52vh,520px)}
+.vx-side{height:375px;border:0;border-top:1px solid var(--border)}
+.vx-key{gap:2px;padding:8px}
+.vision .welcome{flex-wrap:wrap}
+}
