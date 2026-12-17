@@ -51,7 +51,7 @@ export function Header({links,products,critical,batches,find,mobile,collapse,onl
       <button className="icon-btn wide-menu" aria-label="Свернуть или развернуть меню" onClick={collapse}><PanelLeft size={19}/></button>
       <button className="icon-btn narrow-menu" aria-label="Открыть меню" onClick={mobile}><Menu size={21}/></button>
       <button className="finder" onClick={()=>setShow('search')}><Search size={17}/><span>Поиск товаров и разделов</span><kbd>Ctrl K</kbd></button>
-      <span className={'network '+(online?'connected':'')}>{online?'Локальная база':'Нет связи'}</span>
+      <span className={'network '+(online?'connected':'')}>{online?'На связи':'Нет связи'}</span>
       <button className="icon-btn alarm" aria-label={'Уведомления · '+count} onClick={()=>setShow('alerts')}><Bell size={20}/>{count>0&&<i/>}</button>
       <button className="profile-dot" aria-label="Мой профиль" onClick={profile}>{initials}</button>
     </header>
@@ -143,7 +143,7 @@ export function Overview(props:Desk){
           <button onClick={()=>go('Документы')}>Документы</button></div>}
       </div>}
     </div>
-    {!online&&<p role="alert" className="offline">Нет связи с локальной базой. Показаны последние загруженные данные.</p>}
+    {!online&&<p role="alert" className="offline">Нет связи с сервером. Показаны последние загруженные данные.</p>}
     <div className="desk-cards">{cards.map(({title,value,Icon,tone,link})=><button className="panel" key={title} onClick={()=>link?go(link):props.notify()}>
       <span className={'tile '+tone}><Icon size={20}/></span><span>{title}</span><strong>{online||products.length?value:'—'}</strong>
     </button>)}</div>

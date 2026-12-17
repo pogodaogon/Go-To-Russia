@@ -171,6 +171,30 @@ const assert=require('node:assert/strict');
   await p.getByLabel('Количество',{exact:true}).fill('2');
   await button('Зарезервировать');
   await p.getByRole('button',{name:'Освободить',exact:true}).first().waitFor();
+  await nav('Документы')
+  await button('Заказ из текста')
+  const paste=p.locator('.quick-order textarea')
+  await paste.fill(sku+' 4\n'+barcode+'\t10\n'+productName+' 1 шт.')
+  const preview=p.locator('.quick-order tbody tr')
+  await preview.first().waitFor()
+  assert.equal(await preview.count(),1)
+  // Receipt 15, shipment 1, writeoff 1, reserved 2.
+  assert.deepEqual((await preview.locator('td').allTextContents()).slice(1),['15 шт.','11','11','4'])
+  await p.locator('.quick-order .primary').click()
+  assert.equal(await p.locator('.doc-item input[type=number]').first().inputValue(),'11')
+  await button('К реестру')
+  await paste.fill(sku+' 1')
+  await p.locator('.quick-order .primary').click()
+  const origin=p.locator('.doc-item select').nth(1)
+  await origin.selectOption(await origin.locator('option').filter({hasText:'MAIN-UNASSIGNED'}).getAttribute('value'))
+  await button('Сохранить черновик')
+  await button('Провести')
+  await p.getByRole('button',{name:'Создать исправление',exact:true}).waitFor()
+  await button('К реестру')
+  await button('Заказ из текста')
+  assert.equal(await paste.inputValue(),'')
+  console.log('Заказ из текста: свободный остаток, дубли, дефицит, возврат, проведение, очистка — OK')
+  await nav('Резервы заказов')
   await p.getByRole('button',{name:'Освободить',exact:true}).first().click();
   await p.getByText('Снят',{exact:true}).first().waitFor();
   console.log('Адрес хранения, резерв и освобождение — OK');

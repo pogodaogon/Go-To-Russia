@@ -31,6 +31,7 @@ type Doc = Form & {
   version: number, total: string, history: {time: string, actor: string, action: string}[]
 }
 type Props = {
+  online:boolean, revision:number,
   finance:boolean, role: string, token: string, device: string, refresh: () => Promise<void>,
   products: {id:number, name:string, sku:string, unit:string, quantity:number, barcode?:string|null, purchase_price:string, sale_price:string,
              track_serial?:boolean, track_expiry?:boolean}[],
@@ -61,19 +62,22 @@ function fromBasis(doc:Doc, docs:Doc[]) {
   }).filter(line=>Number(line.quantity)>0)
 }
 
-export function Documents({finance,token,device,products,locations,parties,reservations,role,refresh}:Props){
+export function Documents({online,revision,finance,token,device,products,locations,parties,reservations,role,refresh}:Props){
   const [docs,setDocs]=useState<Doc[]>([])
   const [selected,select]=useState<number>()
   const [form,setForm]=useState<Form>()
   const [query,search]=useState('')
   const [quick,toggleQuick]=useState(false)
   const [list,setList]=useState('')
+  const [checking,setChecking]=useState(false)
+  const [fromText,setFromText]=useState(false)
   const [copyStatus,setCopyStatus]=useState('')
   const {rows,issues}=useMemo(()=>parseOrder(list,products,reservations),[list,products,reservations])
   const short=rows.filter(r=>r.amount>r.available)
   const ready=rows.filter(r=>r.available>0)
   function prepareShipment(){
-    if(!ready.length||issues.length||!writable('shipment'))return
+    if(!online||checking||!ready.length||issues.length||!writable('shipment'))return
+    setFromText(true)
     select(undefined);setError('')
     setForm({kind:'shipment',date:today(),reference:'',note:'',counterparty_id:null,
       lines:ready.map(({product,amount,available})=>({...blank(),product_id:product.id,
@@ -109,8 +113,9 @@ export function Documents({finance,token,device,products,locations,parties,reser
     try{await task()}catch(e){setError(e instanceof Error?e.message:'Ошибка соединения')}
     finally{setBusy(false)}
   }
-  useEffect(()=>{void run(load)},[token])
+  useEffect(()=>{void run(load)},[token,revision])
   function open(id?:number){
+    if(fromText){setFromText(false);toggleQuick(!id)}
     setError('');setForm(undefined);select(id)
     if(!id) void run(load)
   }
@@ -131,7 +136,9 @@ export function Documents({finance,token,device,products,locations,parties,reser
     if(!form)return
     const path=doc?'/'+doc.id+'?version='+doc.version:''
     const payload=finance?form:{...form,lines:form.lines.map(({price,...fields})=>fields)}
-    await display(await api(path,doc?'PUT':'POST',payload))
+    const saved=await api(path,doc?'PUT':'POST',payload)
+    if(fromText){setList('');setCopyStatus('')}
+    await display(saved)
   }
   function change(action:'post'|'cancel'){
     if(!doc)return
@@ -311,7 +318,7 @@ export function Documents({finance,token,device,products,locations,parties,reser
       </select>
       <button className="primary" disabled={busy} onClick={()=>begin(kind)}><Plus size={16}/>Создать</button></>}
       {writable('shipment')&&<button className="filter" disabled={busy} aria-expanded={quick}
-        onClick={()=>{toggleQuick(!quick);setCopyStatus('');if(!quick)void refresh()}}>Заказ из текста</button>}
+        onClick={()=>{toggleQuick(!quick);setCopyStatus('');if(!quick){setChecking(true);void refresh().finally(()=>setChecking(false))}}}>Заказ из текста</button>}
     </div>
     {quick&&<section className="panel quick-order">
       <label>Список покупателя
@@ -321,7 +328,7 @@ export function Documents({finance,token,device,products,locations,parties,reser
       </label>
       <p>Вставьте две колонки из Excel или строки из сообщения. Сначала артикул, штрихкод или точное название, затем количество. Повторы суммируются.</p>
       {issues.length>0&&<div role="alert" className="form-message">{issues.slice(0,5).map(x=><div key={x}>{x}</div>)}{issues.length>5&&'Ещё ошибок · '+(issues.length-5)}</div>}
-      {!!rows.length&&<>
+      {checking?<p role="status">Обновляем остатки…</p>:!online?<div role="alert" className="form-message">Нет связи. Закройте и снова откройте «Заказ из текста» для проверки остатков.</div>:!!rows.length&&<>
         <div className="table-wrap"><table><thead><tr><th>Товар</th><th>Заказано</th><th>Свободно</th><th>В накладную</th><th>Не хватает</th></tr></thead>
           <tbody>{rows.map(({product:p,amount,available,count})=><tr key={p.id}>
             <td>{p.name}<small>{p.sku}{count>1?' · объединено строк '+count:''}{p.track_serial||p.track_expiry?' · проверить партию или серии':''}</small></td>

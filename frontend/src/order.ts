@@ -15,7 +15,7 @@ export function parseOrder<T extends Item>(text:string,products:T[],holds:Hold[]
   const issues:string[]=[]
   const grouped=new Map<number,{product:T,amount:number,available:number,count:number}>()
   const lines=text.split(/\r?\n/)
-  if(lines.length>1001)return {issues:['Вставьте до 1 000 строк'],rows:[]}
+  if(lines.filter(line=>line.trim()).length>1000)return {issues:['Вставьте до 1 000 строк'],rows:[]}
   lines.forEach((raw,i)=>{
     const line=raw.trim()
     if(!line)return
