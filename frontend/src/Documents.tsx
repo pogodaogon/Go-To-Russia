@@ -2,6 +2,8 @@ import { Scanner, increment } from './Scanner'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, FileText, Plus, Printer, Trash2 } from 'lucide-react'
 import './documents.css'
+import { parseOrder } from './order'
+import { useMemo } from 'react'
 
 const kinds = {
   receipt: 'Приходная накладная', shipment: 'Расходная накладная',
@@ -64,6 +66,21 @@ export function Documents({finance,token,device,products,locations,parties,reser
   const [selected,select]=useState<number>()
   const [form,setForm]=useState<Form>()
   const [query,search]=useState('')
+  const [quick,toggleQuick]=useState(false)
+  const [list,setList]=useState('')
+  const [copyStatus,setCopyStatus]=useState('')
+  const {rows,issues}=useMemo(()=>parseOrder(list,products,reservations),[list,products,reservations])
+  const short=rows.filter(r=>r.amount>r.available)
+  const ready=rows.filter(r=>r.available>0)
+  function prepareShipment(){
+    if(!ready.length||issues.length||!writable('shipment'))return
+    select(undefined);setError('')
+    setForm({kind:'shipment',date:today(),reference:'',note:'',counterparty_id:null,
+      lines:ready.map(({product,amount,available})=>({...blank(),product_id:product.id,
+        quantity:String(Math.min(amount,available)/1000),price:product.sale_price||'0'}))})
+    toggleQuick(false)
+    window.scrollTo(0,0)
+  }
   const [status,filter]=useState('')
   const [kind,pick]=useState<Kind>(role==='sales'?'sales_order':'receipt')
   const [scanRow,setScanRow]=useState<Line>()
@@ -293,7 +310,38 @@ export function Documents({finance,token,device,products,locations,parties,reser
         {(Object.keys(kinds) as Kind[]).filter(k=>writable(k)&&!k.endsWith('_return')).map(k=><option key={k} value={k}>{kinds[k]}</option>)}
       </select>
       <button className="primary" disabled={busy} onClick={()=>begin(kind)}><Plus size={16}/>Создать</button></>}
+      {writable('shipment')&&<button className="filter" disabled={busy} aria-expanded={quick}
+        onClick={()=>{toggleQuick(!quick);setCopyStatus('');if(!quick)void refresh()}}>Заказ из текста</button>}
     </div>
+    {quick&&<section className="panel quick-order">
+      <label>Список покупателя
+        <textarea autoFocus rows={4} maxLength={100000} value={list}
+          placeholder={'АРТ-001  3 шт.\nМолоко  2,5 л'}
+          onChange={e=>{setList(e.target.value);setCopyStatus('')}}/>
+      </label>
+      <p>Вставьте две колонки из Excel или строки из сообщения. Сначала артикул, штрихкод или точное название, затем количество. Повторы суммируются.</p>
+      {issues.length>0&&<div role="alert" className="form-message">{issues.slice(0,5).map(x=><div key={x}>{x}</div>)}{issues.length>5&&'Ещё ошибок · '+(issues.length-5)}</div>}
+      {!!rows.length&&<>
+        <div className="table-wrap"><table><thead><tr><th>Товар</th><th>Заказано</th><th>Свободно</th><th>В накладную</th><th>Не хватает</th></tr></thead>
+          <tbody>{rows.map(({product:p,amount,available,count})=><tr key={p.id}>
+            <td>{p.name}<small>{p.sku}{count>1?' · объединено строк '+count:''}{p.track_serial||p.track_expiry?' · проверить партию или серии':''}</small></td>
+            <td>{amount/1000} {p.unit}</td><td>{available/1000}</td>
+            <td className="positive">{Math.min(available,amount)/1000}</td>
+            <td className={amount>available?'negative':''}>{amount>available?(amount-available)/1000:'—'}</td>
+          </tr>)}</tbody></table></div>
+        <p>Свободный остаток по всем ячейкам за вычетом активных резервов. Проверьте ячейки, сроки и серии в накладной. Списание произойдёт при проведении.</p>
+        <div className="doc-actions">
+          <button className="primary" disabled={!!issues.length||!ready.length||busy} onClick={prepareShipment}>
+            {short.length?'Отгрузить частично · открыть форму':'Открыть накладную'} · {ready.length}
+          </button>
+          {!!short.length&&<button className="filter" disabled={!!issues.length} onClick={async()=>{
+            try{await navigator.clipboard.writeText(short.map(r=>r.product.sku+'\t'+String((r.amount-r.available)/1000).replace('.',',')).join('\n'));setCopyStatus('Дефицит скопирован')}
+            catch{setCopyStatus('Нет доступа к буферу обмена. Используйте столбец «Не хватает».')}
+          }}>Скопировать дефицит · {short.length}</button>}
+          <span role="status">{copyStatus}</span>
+        </div>
+      </>}
+    </section>}
     <p>Для возврата откройте проведённую приходную или расходную накладную.</p>
     {alert}
     <div className="panel">

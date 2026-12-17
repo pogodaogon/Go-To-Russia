@@ -5,6 +5,9 @@
 .docs small { display:block; margin-top:5px; font-size:11px; line-height:1.55; white-space:normal; overflow-wrap:anywhere; max-width:370px }
 .docs .panel { margin-top:14px; padding:0 }
 .docs .doc-item,.docs .panel.doc-fields { padding:18px }
+.docs .panel.quick-order {padding:18px;border-color:#625bb0}
+.quick-order textarea {resize:vertical;line-height:1.55}
+.docs .panel.quick-order .doc-actions {padding:0;margin:12px 0 0}
 .docs fieldset { border:none; padding:0; margin:0; min-width:0 }
 .docs label { color:#afb1bf; font-size:12px; display:grid; gap:7px; min-width:0 }
 .docs input,.docs select,.docs textarea { background:#111217; color:#ececf4; border:1px solid #363741; border-radius:6px; min-width:0; padding:9px 10px; font:13px 'Segoe UI',sans-serif; color-scheme:dark }
