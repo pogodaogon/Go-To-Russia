@@ -18,7 +18,7 @@ type Backup = {file:string,size:number,modified_at:string}
 type Props = {user:User,token:string,device:string,exit:()=>void}
 const dateLabel=(value:string)=>value?new Date(value.endsWith('Z')||value.includes('+')?value:value+'Z').toLocaleString('ru-RU'):'—'
 const blank:User={id:0,username:'',full_name:'',role:'warehouse',active:true,finance:false}
-const base='http://127.0.0.1:8000/api/'
+const base='/api/'
 
 export function Security({user,token,device,exit}:Props){
   const admin=user.role==='admin'

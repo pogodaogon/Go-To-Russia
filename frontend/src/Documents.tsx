@@ -73,7 +73,7 @@ export function Documents({finance,token,device,products,locations,parties,reser
   const writable=(k:Kind)=>['admin','manager','warehouse'].includes(role) ||
     (role==='sales' && ['sales_order','shipment','customer_return'].includes(k))
   async function api(path='',method='GET',body?:unknown){
-    const res=await fetch('http://127.0.0.1:8000/api/documents'+path,{
+    const res=await fetch('/api/documents'+path,{
       method,headers:{Authorization:'Bearer '+token,'X-Device-ID':device,'Content-Type':'application/json'},
       body:body===undefined?undefined:JSON.stringify(body),
     })

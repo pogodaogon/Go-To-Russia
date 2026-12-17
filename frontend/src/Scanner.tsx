@@ -73,7 +73,7 @@ export function Labels({token,device,products,locations,refresh,canPrint}:Props)
   async function act(generate:boolean){
     setBusy(true);setMessage('')
     try{
-      const r=await fetch('http://127.0.0.1:8000/api/'+(generate?'barcodes/generate':'labels/pdf'),{
+      const r=await fetch('/api/'+(generate?'barcodes/generate':'labels/pdf'),{
         method:'POST',headers:{Authorization:'Bearer '+token,'X-Device-ID':device,'Content-Type':'application/json'},
         body:JSON.stringify({ids:selection,kind,paper,copies:Number(copies)})
       })

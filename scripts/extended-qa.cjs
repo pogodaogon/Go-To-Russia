@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
   const {access_token:token}=await login.json(); assert(token,'QA login');
   const ctx=await browser.newContext({acceptDownloads:true});
   await ctx.addInitScript(t=>localStorage.setItem('nexora-token',t),token);
-  await ctx.route('http://127.0.0.1:8000/**',async r=>r.fulfill({response:await r.fetch({url:r.request().url().replace(':8000',':18000')})}));
+  await ctx.route('http://127.0.0.1:15173/api/**',async r=>r.fulfill({response:await r.fetch({url:r.request().url().replace(':15173',':18000')})}));
   const p=await ctx.newPage(); const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('dialog',d=>d.accept());
@@ -205,8 +205,8 @@ const assert=require('node:assert/strict');
   const observerCtx=await browser.newContext();
   await observerCtx.addInitScript(t=>localStorage.setItem('nexora-token',t),observer.access_token);
   let closingViewer=false;
-  await observerCtx.route('http://127.0.0.1:8000/**',async r=>{
-    try {const response=await r.fetch({url:r.request().url().replace(':8000',':18000')});
+  await observerCtx.route('http://127.0.0.1:15173/api/**',async r=>{
+    try {const response=await r.fetch({url:r.request().url().replace(':15173',':18000')});
       await r.fulfill({status:response.status(),headers:response.headers(),body:await response.body()})}
     catch(e){if(!closingViewer)throw e}
   });
@@ -218,8 +218,8 @@ const assert=require('node:assert/strict');
   closingViewer=true; await observerCtx.close();
   const loginCtx=await browser.newContext();
   let closingLogin=false;
-  await loginCtx.route('http://127.0.0.1:8000/**',async r=>{
-    try {const response=await r.fetch({url:r.request().url().replace(':8000',':18000')});
+  await loginCtx.route('http://127.0.0.1:15173/api/**',async r=>{
+    try {const response=await r.fetch({url:r.request().url().replace(':15173',':18000')});
       await r.fulfill({status:response.status(),headers:response.headers(),body:await response.body()})}
     catch(e){if(!closingLogin)throw e}
   });

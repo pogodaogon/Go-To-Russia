@@ -46,7 +46,7 @@ export function ImportPage({token,device,refresh}:Props){
       const params=new URLSearchParams({fmt:format!})
       if(step==='commit')params.set('digest',preview!.digest)
       if(step!=='template')headers.set('Content-Type','application/octet-stream')
-      const r=await fetch('http://127.0.0.1:8000/api/import/'+mode+'/'+step+'?'+params,{
+      const r=await fetch('/api/import/'+mode+'/'+step+'?'+params,{
         method:step==='template'?'GET':'POST',headers,body:step==='template'?undefined:file,
       })
       if(!r.ok){

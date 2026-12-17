@@ -73,7 +73,7 @@ export function Analytics({token}:{token:string}){
   useEffect(()=>{
     const controller=new AbortController()
     setData(undefined);setError('')
-    fetch('http://127.0.0.1:8000/api/analytics?'+new URLSearchParams(request),{
+    fetch('/api/analytics?'+new URLSearchParams(request),{
       headers:{Authorization:'Bearer '+token},signal:controller.signal
     }).then(async r=>{
       const d=await r.json()

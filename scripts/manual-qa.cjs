@@ -10,8 +10,8 @@ const fs = require('fs');
   const auth = await login.json();
   if (!auth.access_token) throw Error('Login failed: '+JSON.stringify(auth));
   await context.addInitScript(token=>localStorage.setItem('nexora-token',token),auth.access_token);
-  await context.route('http://127.0.0.1:8000/**', async route=>{
-    const url=route.request().url().replace(':8000',':18000');
+  await context.route('http://127.0.0.1:15173/api/**', async route=>{
+    const url=route.request().url().replace(':15173',':18000');
     await route.fulfill({response:await route.fetch({url})});
   });
   const page=await context.newPage();

@@ -1310,6 +1310,8 @@ def stock_report_pdf(authorization: str | None = Header(default=None)):
     doc = SimpleDocTemplate(output, pagesize=landscape(A4), title="Отчет по остаткам NEXORA")
     font_name = "Helvetica"
     cyrillic_font = Path("C:/Windows/Fonts/arial.ttf")
+    if not cyrillic_font.exists():
+        cyrillic_font = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
     if cyrillic_font.exists():
         pdfmetrics.registerFont(TTFont("NexoraArial", str(cyrillic_font)))
         font_name = "NexoraArial"
