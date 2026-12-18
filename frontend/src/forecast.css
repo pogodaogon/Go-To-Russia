@@ -10,3 +10,5 @@
 .forecast strong{display:block;color:var(--green);font-size:16px;margin-top:12px}
 .forecast p{color:var(--muted);font-size:13px;margin:10px 0}
 .forecast p.forecast-alert{color:#ffbd75}
+
+.nx-week{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nx-week select{width:auto}

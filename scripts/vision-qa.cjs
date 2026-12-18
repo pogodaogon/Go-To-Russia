@@ -16,7 +16,7 @@ const path=require('node:path')
   const fixtures={'auth/me':{username:'qa',role:'sales',finance:true},products,
     locations:[{id:1,warehouse:'Центр',code:'Центр-A-1-1',rack:'A',shelf:'1',bin:'1'},{id:2,warehouse:'Юг',code:'Юг'}],
     'stock/by-location':[{product_id:1,quantity:6,location_id:1},{product_id:2,quantity:4,location_id:2}],
-    movements:[{id:1,sku:'A1',product:'Мука',source_location_id:1,kind:'shipment',quantity:30,created_at:new Date().toISOString()}],
+    movements:[0,14,29].map((age,id)=>({id:id+1,sku:'A1',product:'Мука',source_location_id:1,kind:'shipment',quantity:10,created_at:new Date(Date.now()-age*86400000).toISOString()})),
     reservations:[{product_id:1,status:'active',quantity:'2'}]}
   await p.addInitScript(()=>localStorage.setItem('nexora-token','test'))
   await p.route('**/*',r=>{
@@ -34,7 +34,7 @@ const path=require('node:path')
   await p.locator('aside').getByTitle('3D-склад').click()
   await p.getByTitle('Назад',{exact:true}).click()
   await p.locator('.vx-list button').first().click()
-  await p.getByText('Мука · 36 кг').waitFor()
+  await p.getByText('Мука · 16 кг').waitFor()
   await p.getByText('Сейчас',{exact:true}).click()
   await p.locator('.vx-list button').first().click()
   await p.getByText('Мука · 6 кг').waitFor()
