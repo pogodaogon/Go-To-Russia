@@ -1,3 +1,4 @@
+import {TankCharts,LiquidBalance} from './TankCharts'
 import {MovementChart} from './StockVisuals'
 import {TankForecast,type ForecastProps} from './TankForecast'
 import {useEffect,useRef,useState} from 'react'
@@ -84,7 +85,6 @@ export default function Tanks(props:Props){
         {pos} / {end}<button className="filter" onClick={()=>jump(null)}>Сейчас</button>
       </div>
       <p>{cursor===null?'Текущие остатки':event?'Архив · '+stamp(event.created_at).toLocaleString('ru-RU')+' · '+event.product+' · '+(actions[event.kind]||event.kind)+' · '+fmt(Number(event.quantity_delta))+' л · '+(event.counterparty||event.note||event.reference):'До первого движения'}</p>
-      <MovementChart history={history} pos={pos} jump={jump}/>
       {unsupported&&<p>Для 3D нужен WebGL 2. Остатки доступны ниже.</p>}
       <canvas ref={canvas} aria-label="Цистерны с индикаторами уровня"/>
       <div className="tank-grid">{items.map((p,i)=><div key={i} style={{borderTop:'3px solid '+colors[i]}}>
@@ -95,6 +95,8 @@ export default function Tanks(props:Props){
           <button className="filter" onClick={()=>open('shipment',String(p.id))}>Отгрузка</button>
         </div>}
       </div>)}</div>
+      <TankCharts history={history} pos={pos} jump={jump} initial={levels} values={values} names={names} skus={skus}/>
+      <MovementChart history={history} pos={pos} jump={jump}/>
       <p>{peak?'Шкала до исторического максимума '+fmt(peak)+' л. Это не паспортная вместимость.':'Цистерны пусты. После первой приёмки появится анимация движения.'} Цвета условные.</p>
     </section>
     {!demo&&<><TankForecast {...props}/><section className="panel">
@@ -112,6 +114,7 @@ export default function Tanks(props:Props){
       {!warehouse?<p>Производственные данные доступны сотрудникам склада и руководителям.</p>:failed?<p role="alert">Не удалось загрузить задания</p>:!orders?<p>Загрузка…</p>:!report.length?<p>Нет завершённых заданий по этим материалам.</p>:report.map(({order,litres})=>
         <details key={order.id}><summary>Задание №{order.id} · {order.output_name} · {stamp(order.completed_at).toLocaleDateString('ru-RU')}</summary>
           {litres.map((n,i)=><p key={i}>{names[i]} · {fmt(n)} л</p>)}</details>)}
+      <LiquidBalance moves={periodMoves} names={names} skus={skus}/>
       <h3>Причины движения · {periodMoves.length}</h3>
       <div className="tank-log">{periodMoves.slice().reverse().map(m=><div key={m.id}>
         <b>{m.product} · {Number(m.quantity_delta)>0?'+':''}{fmt(Number(m.quantity_delta))} л</b> · {actions[m.kind]||m.kind}

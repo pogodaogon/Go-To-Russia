@@ -1,3 +1,4 @@
+import {RackMap} from './RackMap'
 import {rewind,stamp,actions,type EventRow} from "./timeline"
 import {useEffect,useRef,useState} from 'react'
 import {Box, Minus, Plus, RotateCcw, Scan, Search, RefreshCw} from 'lucide-react'
@@ -64,6 +65,7 @@ function timelineLabel(e:EventRow,places:Map<number,string>){
 }
 
 export default function Warehouse3D(props:Props){
+  const [mapOpen,toggleMap]=useState(false)
   const [demo,setDemo]=useState(false),[warehouse,setWarehouse]=useState(''),[query,setQuery]=useState('')
   const [cells,setCells]=useState<Cell[]>(),[error,setError]=useState(false),[unsupported,setUnsupported]=useState(false)
   const [selected,select]=useState(0),[filter,setFilter]=useState(''),[time,setTime]=useState('')
@@ -188,6 +190,9 @@ export default function Warehouse3D(props:Props){
         {past&&<small>Архив · только количество по адресам · шаг соответствует одной операции</small>}
         {((missing&&!demo)||snapshot?.incomplete)&&<p role="alert">История неполная. Часть движений нельзя восстановить по адресам.</p>}
       </section>
+      <button className="rack-map-toggle" aria-expanded={mapOpen} onClick={()=>toggleMap(!mapOpen)}><Box size={16}/>{mapOpen?'Свернуть карту полок':'Карта полок'}</button>
+      {mapOpen&&<RackMap rows={rows.map(c=>({...c,color:colors[c.state]}))} selected={selected} shown={new Set(matches.map(c=>c.id))}
+        onPick={id=>{play(false);focus(id);canvas.current?.scrollIntoView({block:'nearest'})}}/>}
       <div className="vx-layout">
         <div className="vx-scene">
           <canvas ref={canvas} aria-label="Трёхмерная схема склада"/>

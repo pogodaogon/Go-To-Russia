@@ -15,7 +15,7 @@ const path=require('node:path')
    {id:2,name:'Чай',unit:'шт.',sku:'B2',quantity:4,sale_price:'50'}]
   const fixtures={'auth/me':{username:'qa',role:'sales',finance:true},products,
     locations:[{id:1,warehouse:'Центр',code:'Центр-A-1-1',rack:'A',shelf:'1',bin:'1'},{id:2,warehouse:'Юг',code:'Юг'}],
-    'stock/by-location':[{product_id:1,quantity:6,location_id:1},{product_id:2,quantity:4,location_id:2}],
+    'stock/by-location':[{product:'Мука',sku:'A1',product_id:1,quantity:6,location_id:1},{product:'Чай',sku:'B2',product_id:2,quantity:4,location_id:2}],
     movements:[0,14,29].map((age,id)=>({id:id+1,sku:'A1',product:'Мука',source_location_id:1,kind:'shipment',quantity:10,created_at:new Date(Date.now()-age*86400000).toISOString()})),
     reservations:[{product_id:1,status:'active',quantity:'2'}]}
   await p.addInitScript(()=>localStorage.setItem('nexora-token','test'))
@@ -31,6 +31,12 @@ const path=require('node:path')
   await p.getByLabel('Вопрос помощнику').fill('Что закупить на 14 дней A1?')
   await p.getByTitle('Спросить').click()
   await p.getByText('К закупке 13 кг',{exact:false}).waitFor()
+  await p.locator('aside').getByTitle('Склад',{exact:true}).click()
+  await p.locator('.rack-info').getByText(/Мука/).waitFor()
+  await p.getByLabel('Склад на карте').selectOption({label:'Юг'})
+  await p.locator('.rack-info').getByText(/Чай/).waitFor()
+  await p.locator('.rack-summary button').last().click()
+  await p.getByText('Нет адресов по фильтру').waitFor()
   await p.locator('aside').getByTitle('3D-склад').click()
   await p.getByTitle('Назад',{exact:true}).click()
   await p.locator('.vx-list button').first().click()
@@ -43,6 +49,13 @@ const path=require('node:path')
   await p.locator('.vx-list button').click()
   await p.getByText('Чай · 4 шт.').waitFor()
   await p.getByText('Деморежим').click()
+  await p.getByTitle('Общий вид').click()
+  await p.getByText('Карта полок').click()
+  assert.equal(await p.locator('.rack-line button').count(),48)
+  await p.locator('.rack-line button').first().click()
+  await p.locator('.vx-detail').waitFor()
+  await p.locator('.rack-plan').screenshot({path:process.env.TEMP+'/nx-shelves.png'})
+  await p.getByText('Свернуть карту полок').click()
   await p.getByTitle('Общий вид').click()
   const canvas=p.locator('.vx-scene canvas')
   await p.waitForTimeout(450)

@@ -1,0 +1,28 @@
+.storage-map.panel{padding:18px;margin:0 0 18px;background:radial-gradient(ellipse at 0 100%,#1e2b40,transparent 58%),var(--surface)}
+.storage-head,.rack-bay>div,.storage-head button,.rack-bay button,.rack-line>div,.rack-info,.rack-map-toggle{display:flex;align-items:center;gap:9px}
+.storage-head{flex-wrap:wrap;margin-bottom:16px}
+.storage-head h2{margin-right:auto}
+.storage-head select{width:auto;max-width:100%}
+.storage-body{display:grid;grid-template-columns:175px minmax(0,1fr);gap:20px}
+.rack-ring{border-radius:50%;width:112px;height:112px;padding:9px;margin:0 auto 10px}
+.rack-ring>div{border-radius:50%;background:#172233;display:grid;place-content:center;text-align:center;color:#adbed6;font-size:12px}
+.rack-ring>div{height:100%}
+.rack-ring b{font-size:24px;color:white}
+.rack-summary button{display:flex;justify-content:space-between;padding:6px 10px;width:100%;border-radius:7px;color:#c0cbe0}
+.rack-summary button[aria-pressed=true]{background:#394267;color:#fff}
+.rack-plan{scroll-margin:80px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;max-height:360px;overflow:auto;padding:3px}
+.rack-bay{display:flex;flex-direction:column;gap:8px;background:#101827;padding:12px;border:1px solid #394560;border-radius:12px;min-width:0}
+.rack-bay b,.rack-info{overflow-wrap:anywhere}
+.rack-bay small{margin-left:auto;color:#aabed5}
+.rack-line{border-bottom:3px solid #40506a;padding-bottom:5px}
+.rack-line>small{max-width:25%;overflow-wrap:anywhere;margin:0}
+.rack-line>div{flex:1;flex-wrap:wrap;gap:6px;min-width:0}
+.rack-line button{justify-content:center;flex:1 1 43px;padding:9px 5px;border:1px solid;border-radius:6px;overflow-wrap:anywhere;font-size:12px;gap:4px;max-width:100%}
+.rack-line button:is([aria-pressed=true],:hover){outline:2px solid #dfe5ff;outline-offset:1px}
+.rack-line button:disabled{opacity:.23;outline:0}
+.rack-info{margin:12px 3px;padding:12px;border-radius:10px;background:#222e46;flex-wrap:wrap;color:#bccee7}
+.rack-info b{color:#fff}
+.rack-map-toggle{color:var(--soft);padding:10px 18px}
+.vision .rack-plan{margin:0 12px 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,276px),1fr))}
+@media(min-width:950px){.vision .rack-plan:has(>.rack-bay:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr));max-height:490px}}
+@media(max-width:750px){.storage-body{grid-template-columns:minmax(0,1fr);gap:10px}.rack-summary{display:flex;align-items:center;gap:12px}.rack-summary>div:last-child{flex:1}.storage-map.panel{padding:12px}}
