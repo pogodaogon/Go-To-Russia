@@ -1,3 +1,4 @@
+import {Projection} from './VisualCharts'
 import {StockBar} from './StockVisuals'
 import {coverage,estimate,localDay,workdays} from './forecastMath'
 import {useCalendar} from './Calendar'
@@ -117,6 +118,7 @@ export function TankForecast({products,moves,parties,token,warehouse,online,acco
         {!valid?<p>{manual?'Введите положительный расход до трёх знаков после запятой.':'Недостаточно данных. Укажите расход в литрах за сутки.'}</p>:<>
           <strong>{free===0?'Запас исчерпан':full===0?'Менее суток':'Хватит на '+full+' полн. дн.'}</strong>
           <p>{manual?'По плану':'По истории'} · {fmt(rate)} л/раб. день<br/>До минимума · {untilMin===0?'сегодня':date(untilMin)}</p>
+          {horizonOK&&<Projection free={free} rate={rate} minimum={minimum} week={week} arrival={leadOK?arrival:null} need={need} days={+days}/>}
           {!leadOK?<p>Для даты и объёма заказа укажите срок доставки от 0 до 365 дней.</p>:horizonOK&&<>
             <strong>Заказать {orderIn===0?'сегодня':'до '+date(orderIn)} · {fmt(need)} л</strong>
             <p>Получение {date(arrival)} · к этому моменту останется {fmt(projected)} л.</p>

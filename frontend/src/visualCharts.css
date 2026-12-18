@@ -1,0 +1,29 @@
+.nx-breakdown{display:flex;align-items:center;gap:clamp(12px,2vw,28px);margin:16px 0}
+.nx-ring{position:relative;width:clamp(108px,32%,162px);flex:none}
+.nx-ring svg{display:block;width:100%;overflow:visible}
+.nx-ring circle[stroke-dasharray]{cursor:pointer;transition:opacity .2s,stroke-width .2s}
+.nx-ring button{position:absolute;inset:17%;display:grid;align-content:center;color:#aab3cd;font-size:12px}
+.nx-ring b{font-size:clamp(22px,2vw,32px);line-height:1.15;color:white;font-variant-numeric:tabular-nums}
+.nx-slices{flex:1;min-width:0;display:grid;gap:2px}
+.nx-slices button{display:grid;grid-template-columns:9px 1fr auto 38px;align-items:center;text-align:left;gap:8px;font-size:13px;border-radius:7px;padding:5px 8px;color:#cbd1e5}
+.nx-slices button:is(:hover,[aria-pressed=true]){background:#ffffff0c;color:white}
+.nx-slices i{width:8px;height:8px;border-radius:3px}
+.nx-slices small{text-align:right;color:#9daac5}
+.nx-slices b{color:#fff;font-variant-numeric:tabular-nums}
+.nx-columns{display:flex;gap:2px;height:92px;margin-bottom:32px;background:repeating-linear-gradient(to top,#333a50 0 1px,transparent 1px 25%)}
+.nx-columns button{flex:1;position:relative;display:flex;flex-direction:column-reverse;align-items:center;border-radius:6px}
+.nx-columns button:is(:hover,[aria-pressed=true]){background:#bbbbff12}
+.nx-columns i{width:68%;max-width:38px;transition:height .25s}
+.nx-columns i:last-of-type{border-radius:4px 4px 0 0}
+.nx-columns small{position:absolute;top:calc(100% + 6px);font-size:11px;color:#acb6ce}
+.nx-activity,.nx-mix{background:radial-gradient(ellipse at 12% 0,#272640,transparent 70%),var(--surface)}
+.nx-mix p{max-height:70px;overflow:auto;overflow-wrap:anywhere}
+.nx-projection{margin:12px 0;padding:12px;border:1px solid #35445e;border-radius:12px;background:#121927;color:#adb9d2;font-size:12px}
+.nx-projection>div{display:flex;justify-content:space-between;gap:8px}
+.nx-projection b{color:#64eac8}
+.nx-projection svg{width:100%;display:block;background:repeating-linear-gradient(to top,#34465b66 0 1px,transparent 1px 25%);margin-top:8px}
+.nx-projection input[type=range]{accent-color:#58dabc;display:block;width:100%;min-height:20px;margin:0;padding:0}
+.nx-projection small{display:block;margin:7px 0 0;color:#cbcee2}
+@container (max-width:410px){.nx-breakdown{flex-direction:column}.nx-slices{width:100%}}
+.nx-activity,.nx-mix{container-type:inline-size}
+@media(max-width:550px){.nx-slices button{font-size:12px}.nx-columns small{font-size:10px}}

@@ -1,3 +1,4 @@
+import {Activity} from './VisualCharts'
 import {LiquidOverview} from './StockVisuals'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ArrowRight, Bell, Boxes, CalendarDays, CheckCircle2, ChevronDown, CircleAlert, ClipboardList, Clock3, Layers3, Menu, Package, PanelLeft, Plus, Search, Wallet, Warehouse, X } from 'lucide-react'
@@ -79,44 +80,6 @@ export function Header({links,products,critical,batches,find,mobile,collapse,onl
   </>
 }
 
-function Flow({moves}:{moves:MovementRow[]}){
-  const [period,choose]=useState(7)
-  const days=Array.from({length:period},(_,i)=>{
-    const date=new Date()
-    date.setDate(date.getDate()+i-period+1)
-    return {date,key:day(date),plus:0,minus:0}
-  })
-  const bins=new Map(days.map(d=>[d.key,d]))
-  for(const move of moves){
-    const bin=bins.get(day(instant(move.created_at)))
-    if(!bin)continue
-    if(move.kind==='receipt')bin.plus++
-    if(move.kind==='shipment')bin.minus++
-  }
-  const max=Math.max(4,...days.flatMap(d=>[d.plus,d.minus]))
-  const step=Math.ceil(max/4)
-  const [hover,inspect]=useState('')
-  const active=bins.get(hover)
-  return <section className="panel flow">
-    <div className="block-title"><h2>Движение товаров</h2>
-      <select aria-label="Период графика" value={period} onChange={e=>choose(Number(e.target.value))}>
-        {[7,14,30].map(n=><option key={n} value={n}>{n} дней</option>)}</select></div>
-    <div className="flow-key"><span>Приёмки <b>{days.reduce((a,d)=>a+d.plus,0)}</b></span>
-      <span>Отгрузки <b>{days.reduce((a,d)=>a+d.minus,0)}</b></span></div>
-    <div className="flow-body" onMouseLeave={()=>inspect('')}>
-      {[0,1,2,3,4].map(n=><div className="rule" style={{bottom:n*25+'%'}} key={n}><small>{n*step}</small></div>)}
-      {days.map((d,i)=><button key={d.key} onFocus={()=>inspect(d.key)} onMouseEnter={()=>inspect(d.key)} onClick={()=>inspect(d.key)}
-        aria-label={d.key+' · Приёмки '+d.plus+' · Отгрузки '+d.minus}>
-        <i style={{height:25*d.plus/step+'%'}}/><i style={{height:25*d.minus/step+'%'}}/>
-        {(period===7||i%Math.ceil(period/7)===0)&&<small>{d.date.toLocaleDateString('ru-RU',period===7?{weekday:'short'}:{day:'2-digit',month:'2-digit'})}</small>}
-      </button>)}
-      {active?<div className="hint">{active.date.toLocaleDateString('ru-RU')} · Приёмки {active.plus} · Отгрузки {active.minus}</div>:
-        !days.some(d=>d.plus||d.minus)&&<span className="zero-flow">За период нет приёмок и отгрузок</span>}
-    </div>
-    <small>Количество строк журнала по дням</small>
-  </section>
-}
-
 export function Overview(props:Desk){
   const {products,moves,finance,stockValue,locations,go,ship,warehouse,open,critical,batches,online}=props
   const [expanded,toggle]=useState(false)
@@ -150,7 +113,7 @@ export function Overview(props:Desk){
     </button>)}</div>
     <LiquidOverview products={products} go={go}/>
     <div className="desk-grid">
-      <Flow moves={moves}/>
+      <Activity moves={moves}/>
       <section className="panel warnings">
         <div className="block-title"><h2>Требуют внимания</h2><button className="link" onClick={props.notify}>Все · {total}</button></div>
         {online||total?<Warnings {...props} limit={4}/>:<p>Ожидание данных</p>}

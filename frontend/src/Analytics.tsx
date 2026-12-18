@@ -1,3 +1,4 @@
+import {StockMix} from './VisualCharts'
 import { useEffect, useState } from 'react'
 import { Download, RefreshCw } from 'lucide-react'
 import './analytics.css'
@@ -138,7 +139,8 @@ export function Analytics({token}:{token:string}){
           {label}<strong>{value}</strong><small>{note}</small>
         </button>)}
       </section>
-      <div className="insight-charts"><Trend data={data}/>
+      <div className="insight-charts"><Trend data={data}/><StockMix items={items}/></div>
+      {items.some(x=>x.sales>0)&&<>
         <section className="panel">
           <h2>Лидеры по сумме отгрузок</h2>
           {items.filter(x=>x.sales>0).slice(0,5).map(x=><div key={x.sku} className="leader">
@@ -147,7 +149,7 @@ export function Analytics({token}:{token:string}){
           </div>)}
           {!items.some(x=>x.sales>0)&&<p>Нет положительных отгрузок за период</p>}
         </section>
-      </div>
+      </>}
       <nav>{tabs.map((name,i)=><button key={name} aria-pressed={tab===i} onClick={()=>{select(i);search('')}}>{name}</button>)}</nav>
       <section className="panel">
         <div className="sec-actions">
