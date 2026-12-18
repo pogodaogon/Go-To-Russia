@@ -1,3 +1,4 @@
+import {StockBar} from './StockVisuals'
 import {coverage,estimate,localDay,workdays} from './forecastMath'
 import {useCalendar} from './Calendar'
 import {useEffect,useState} from 'react'
@@ -106,6 +107,7 @@ export function TankForecast({products,moves,parties,token,warehouse,online,acco
       return <article key={t.sku}>
         <h3>{p.name}</h3>
         <p>Свободно {fmt(free)} л · резерв {fmt(reserved)} л · минимум {fmt(minimum)} л</p>
+        <StockBar free={free} reserved={reserved}/>
         <div className="forecast-fields">
           <label>Литров в рабочий день<input aria-label={p.name+' расход'} type="number" step="0.001" min="0.001" placeholder={average>0?fmt(average):'Расход'} {...rateInput}/></label>
           <label>Доставка, дней<input aria-label={p.name+' доставка'} type="number" min="0" max="365" placeholder="Срок" {...leadInput}/></label>

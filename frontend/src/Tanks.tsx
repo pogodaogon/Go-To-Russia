@@ -1,3 +1,4 @@
+import {MovementChart} from './StockVisuals'
 import {TankForecast,type ForecastProps} from './TankForecast'
 import {useEffect,useRef,useState} from 'react'
 import {colors,tankScene} from './tankScene'
@@ -83,6 +84,7 @@ export default function Tanks(props:Props){
         {pos} / {end}<button className="filter" onClick={()=>jump(null)}>Сейчас</button>
       </div>
       <p>{cursor===null?'Текущие остатки':event?'Архив · '+stamp(event.created_at).toLocaleString('ru-RU')+' · '+event.product+' · '+(actions[event.kind]||event.kind)+' · '+fmt(Number(event.quantity_delta))+' л · '+(event.counterparty||event.note||event.reference):'До первого движения'}</p>
+      <MovementChart history={history} pos={pos} jump={jump}/>
       {unsupported&&<p>Для 3D нужен WebGL 2. Остатки доступны ниже.</p>}
       <canvas ref={canvas} aria-label="Цистерны с индикаторами уровня"/>
       <div className="tank-grid">{items.map((p,i)=><div key={i} style={{borderTop:'3px solid '+colors[i]}}>

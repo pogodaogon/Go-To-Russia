@@ -1,3 +1,4 @@
+import {LiquidOverview} from './StockVisuals'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, ArrowRight, Bell, Boxes, CalendarDays, CheckCircle2, ChevronDown, CircleAlert, ClipboardList, Clock3, Layers3, Menu, Package, PanelLeft, Plus, Search, Wallet, Warehouse, X } from 'lucide-react'
 import type { Product, MovementRow, ExpiryBatch } from './ui'
@@ -9,7 +10,7 @@ type Desk = Alerts & {
   locations:number, warehouse:boolean, ship:boolean, go:(label:string)=>void,
   open:(kind:string)=>void, notify:()=>void, online:boolean
 }
-const kinds:Record<string,string>={receipt:'Приёмка',shipment:'Отгрузка',writeoff:'Списание',transfer:'Перемещение',adjustment:'Пересчёт',opening:'Начальный остаток',supplier_return:'Возврат поставщику',customer_return:'Возврат покупателя',reversal:'Сторно'}
+const kinds:Record<string,string>={production_output:'Выпуск',production_transfer:'Передача в цех',production_return:'Возврат из цеха',receipt:'Приёмка',shipment:'Отгрузка',writeoff:'Списание',transfer:'Перемещение',adjustment:'Пересчёт',opening:'Начальный остаток',supplier_return:'Возврат поставщику',customer_return:'Возврат покупателя',reversal:'Сторно'}
 const day=(d:Date)=>d.toLocaleDateString('sv-SE')
 const instant=(value:string)=>new Date(/[Z+]|-\d\d:\d\d$/.test(value)?value:value+'Z')
 
@@ -147,6 +148,7 @@ export function Overview(props:Desk){
     <div className="desk-cards">{cards.map(({title,value,Icon,tone,link})=><button className="panel" key={title} onClick={()=>link?go(link):props.notify()}>
       <span className={'tile '+tone}><Icon size={20}/></span><span>{title}</span><strong>{online||products.length?value:'—'}</strong>
     </button>)}</div>
+    <LiquidOverview products={products} go={go}/>
     <div className="desk-grid">
       <Flow moves={moves}/>
       <section className="panel warnings">
