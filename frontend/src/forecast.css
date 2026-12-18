@@ -1,0 +1,12 @@
+.forecast{margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface);min-width:0}
+.forecast-head,.forecast-fields,.forecast-head label{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.forecast label{font-size:12px;color:var(--muted)}
+.forecast-head input[type=number]{width:82px}
+.forecast-fields label{flex:1;min-width:92px}
+.forecast-fields input[type=number]{width:100%;margin-top:5px}
+.forecast-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:10px}
+.forecast article{padding:14px;background:#202536;border-radius:12px;overflow-wrap:anywhere}
+.forecast h3{margin:0}
+.forecast strong{display:block;color:var(--green);font-size:16px;margin-top:12px}
+.forecast p{color:var(--muted);font-size:13px;margin:10px 0}
+.forecast p.forecast-alert{color:#ffbd75}

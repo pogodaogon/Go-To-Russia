@@ -1,12 +1,13 @@
+import {TankForecast,isTank,tankQuery,type ForecastProps} from './TankForecast'
 import {useState} from 'react'
 import {Sparkles,Send} from 'lucide-react'
 import type {Product,MovementRow,ExpiryBatch} from './ui'
 import {stamp} from './timeline'
 import './assistant.css'
 
-type Props={products:Product[],moves:MovementRow[],holds:{product_id:number,status:string,quantity:number}[],
+type Props=ForecastProps & {products:Product[],moves:MovementRow[],holds:{product_id:number,status:string,quantity:number}[],
   batches:ExpiryBatch[],online:boolean,refresh:()=>Promise<void>,go:(name:string,sku:string)=>void}
-const examples=['Что закупить на 7 дней?','Что заканчивается?','Какие партии истекают?','Что в резерве?','Покажи остатки']
+const examples=['На сколько дней хватит щёлочи, кислоты и воды?','Что закупить на 7 дней?','Что заканчивается?','Какие партии истекают?','Что в резерве?','Покажи остатки']
 const norm=(s:string)=>s.toLowerCase().replace(/ё/g,'е').trim()
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:3})
 function answer(question:string,{products,moves,holds,batches}:Props){
@@ -39,8 +40,12 @@ function answer(question:string,{products,moves,holds,batches}:Props){
 }
 
 export function Assistant(props:Props){
-  const [input,setInput]=useState(''),[question,ask]=useState(examples[0])
+  const [input,setInput]=useState(''),[question,ask]=useState(examples[1])
   const {rows,heading,mode,scope}=answer(question,props)
+  const specific=tankQuery(question)
+  const forecast=props.products.some(isTank)&&(specific||mode==='buy'&&scope==='Все товары')
+  const visible=rows.filter(r=>!forecast||!isTank(r.p))
+  const horizon=Number(question.match(/(\d+)\s*(?:дн|ден)/i)?.[1]||(specific?14:7))
   return <div className="nx-advisor">
     <div className="welcome"><div><div className="eyebrow">NEXORA</div><h1>Помощник</h1>
       <p>Спросите об остатках или добавьте к вопросу название, артикул или штрихкод.</p></div>
@@ -52,13 +57,15 @@ export function Assistant(props:Props){
       </form>
       <div className="nx-prompts">{examples.map(q=><button key={q} className="filter" onClick={()=>{ask(q);setInput(q)}}>{q}</button>)}</div>
       {!props.online?<p role="alert">Нет связи. Обновите данные для расчёта.</p>:<div aria-live="polite">
-        <p>{question}</p><h2>{heading} · {rows.length}</h2><p>{scope}</p>
+        <p>{question}</p>
+        {forecast&&<TankForecast {...props} question={question} horizon={horizon}/>}
+        {(!forecast||!specific&&visible.length>0)&&<><h2>{heading} · {visible.length}</h2><p>{scope}</p>
         {mode==='buy'&&<p>Минимум + средние суточные отгрузки за 30 дней × дни − свободный остаток. Оценка по валовым отгрузкам без вычета возвратов и сторно. При короткой истории прогноз может быть занижен.</p>}
-        {!rows.length&&<p>Нет подходящих позиций. Уточните артикул или выберите вопрос выше.</p>}
-        {rows.map(({p,hold,free,detail})=><button className="nx-answer" key={p.id} onClick={()=>props.go('Товары',p.sku)}>
+        {!visible.length&&<p>Нет подходящих позиций. Уточните артикул или выберите вопрос выше.</p>}
+        {visible.map(({p,hold,free,detail})=><button className="nx-answer" key={p.id} onClick={()=>props.go('Товары',p.sku)}>
           <b>{p.name} · {p.sku} ↗</b><span>{detail}</span>
           <small>Всего {fmt(p.quantity)} · резерв {fmt(hold)} · свободно {fmt(free)} {p.unit}</small>
-        </button>)}
+        </button>)}</>}
       </div>}
     </section>
   </div>

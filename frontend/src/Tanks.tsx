@@ -1,3 +1,4 @@
+import {TankForecast,type ForecastProps} from './TankForecast'
 import {useEffect,useRef,useState} from 'react'
 import {colors,tankScene} from './tankScene'
 import type {Product,Counterparty,MovementRow} from './ui'
@@ -9,10 +10,11 @@ const names=['Щёлочь','Кислота','Вода']
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:3})
 const sites:Record<string,string>={'0268008010':'https://www.soda.ru/ru/pages/detail/contacts/','1657119212':'https://himtorg.net/'}
 type Order={id:number,status:string,completed_at:string,output_name:string,materials:{product_id:number,consumed_quantity:number}[]}
-type Props={products:Product[],moves:MovementRow[],parties:Counterparty[],token:string,warehouse:boolean,
+type Props=ForecastProps & {products:Product[],moves:MovementRow[],parties:Counterparty[],token:string,warehouse:boolean,
   online:boolean,go:(page:string)=>void,open:(kind:string,product:string)=>void,refresh:()=>Promise<void>}
 
-export default function Tanks({products,moves,parties,token,warehouse,online,go,open,refresh}:Props){
+export default function Tanks(props:Props){
+  const {products,moves,parties,token,warehouse,online,go,open,refresh}=props
   const [demo,setDemo]=useState(false)
   const [orders,setOrders]=useState<Order[]|null>(null),[failed,fail]=useState(false)
   const [cursor,seek]=useState<number|null>(null),[playing,play]=useState(false)
@@ -93,7 +95,7 @@ export default function Tanks({products,moves,parties,token,warehouse,online,go,
       </div>)}</div>
       <p>{peak?'Шкала до исторического максимума '+fmt(peak)+' л. Это не паспортная вместимость.':'Цистерны пусты. После первой приёмки появится анимация движения.'} Цвета условные.</p>
     </section>
-    {!demo&&<><section className="panel">
+    {!demo&&<><TankForecast {...props}/><section className="panel">
       <div className="tank-controls"><h2>Баланс и расход</h2><select aria-label="Период отчёта" value={period} onChange={e=>days(+e.target.value)}>
         <option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option><option value="0">Всё время</option></select></div>
       <p>Отчёт за выбранный период до текущего момента. В расход производства входят только завершённые задания. Доли рассчитаны от суммарного расхода этих трёх материалов и не являются рецептурой.</p>

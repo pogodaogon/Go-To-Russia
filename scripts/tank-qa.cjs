@@ -12,7 +12,9 @@ const path=require('node:path')
   p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
   const products=['NX-ALK','NX-ACID','NX-WATER'].map((sku,id)=>({sku,id:id+1,name:['Щёлочь','Кислота','Вода'][id],quantity:[80,60,90][id],unit:'л'}))
   const now=new Date().toISOString()
-  const fixtures={'auth/me':{username:'qa',role:'admin',finance:true},products,
+  const fixtures={reservations:[{product_id:1,status:'active',quantity:10}],
+    'production/expected-receipts':[{status:'open',product_id:1,remaining:12,unit:'л'}],
+    'auth/me':{username:'qa',role:'admin',finance:true},products,
     counterparties:[{id:7,name:'Тестовый поставщик',kind:'supplier',inn:'1234567890'}],
     movements:[{id:1,product:'Щёлочь',sku:'NX-ALK',kind:'receipt',counterparty_id:7,quantity_delta:100,quantity:100,created_at:now},
       {id:2,product:'Щёлочь',sku:'NX-ALK',kind:'production_transfer',quantity_delta:-25,quantity:25,created_at:now},
@@ -26,6 +28,25 @@ const path=require('node:path')
    return r.fulfill({path:path.join(__dirname,'../frontend/dist',url.pathname==='/'?'index.html':url.pathname)})
   })
   await p.goto('http://localhost/')
+  await p.locator('aside').getByTitle('Цистерны').click()
+  const alk=p.locator('.forecast article').first()
+  await alk.getByText('Хватит на 105 полн. дн.').waitFor()
+  await alk.getByText(/Ожидается 12 л/).waitFor()
+  await alk.getByText('Тестовый поставщик').waitFor()
+  await p.getByLabel('Щёлочь расход').fill('10')
+  await p.getByLabel('Щёлочь доставка').fill('9')
+  await alk.getByText('Заказать сегодня · 140 л').waitFor()
+  await alk.getByText(/не хватит 20 л/).waitFor()
+  await p.locator('aside').getByTitle('Помощник').click()
+  const question=p.getByLabel('Вопрос помощнику')
+  await question.fill('На сколько дней хватит щелочи?')
+  await question.press('Enter')
+  await alk.getByText('Хватит на 7 полн. дн.').waitFor()
+  assert.equal(await p.locator('.forecast article').count(),1)
+  await question.fill('Сколько воды заказать на 10 дней?')
+  await question.press('Enter')
+  await p.getByLabel('Вода доставка').fill('2')
+  await alk.getByText(/Заказать до .*20 л/).waitFor()
   await p.locator('aside').getByTitle('Цистерны').click()
   await p.getByText('25 %',{exact:true}).waitFor()
   await p.getByText('Израсходовано 20 л').waitFor()
