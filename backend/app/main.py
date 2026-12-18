@@ -710,6 +710,35 @@ def verify_count(db, product, location_id, expected):
         raise HTTPException(409, f"{product.sku}: остаток изменился или устарел. Обновите данные и повторите пересчёт.")
 
 
+def active_batches(db, product):
+    return list(db.scalars(select(Batch).where(Batch.product_id == product.id,
+                                               Batch.quantity > 0).order_by(Batch.id)))
+
+
+def check_batch_balance(db, product):
+    if sum(b.quantity for b in active_batches(db, product)) > product.quantity:
+        raise HTTPException(409, f"{product.sku}: остаток по партиям превышает общий. "
+                                 "Укажите партию при расходе или выполните сверку.")
+
+
+def debit_without_batch(db, product, amount, kind, row):
+    batches = active_batches(db, product)
+    tracked = sum(b.quantity for b in batches)
+    if amount <= product.quantity - tracked:
+        return
+    if tracked > product.quantity:
+        raise HTTPException(409, "Остатки по партиям требуют сверки")
+    if amount != product.quantity or row is None:
+        raise HTTPException(409, f"Без партии доступно {product.quantity - tracked:g}. "
+                                 "Выберите партию или разделите расход на строки.")
+    if kind == "shipment" and any(b.expires_at and b.expires_at < date.today() for b in batches):
+        raise HTTPException(409, "Среди партий есть просроченная, отгрузка невозможна")
+    # Only a complete withdrawal gives an unambiguous split without a batch number.
+    row["batch_debits"] = [{"id": b.id, "quantity": str(b.quantity)} for b in batches]
+    for b in batches:
+        b.quantity = Decimal(0)
+
+
 def apply_inventory_count(db, payload: CountIn):
     product = db.get(Product, payload.product_id)
     if product is None or product.archived:
@@ -725,6 +754,7 @@ def apply_inventory_count(db, payload: CountIn):
         expected = balance.quantity if balance else Decimal(0)
     delta = payload.actual - expected
     if delta < 0:
+        debit_without_batch(db, product, -delta, "inventory", None)
         reserved = reserved_quantity(db, product.id)
         if product.quantity + delta < reserved:
             raise HTTPException(409, f"{product.sku}: после пересчёта останется {product.quantity + delta} "
@@ -1082,7 +1112,7 @@ def create_movement(payload: MovementIn, authorization: str | None = Header(defa
         return documents.quick_movement(db, actor, payload)
 
 
-def apply_movement(db, payload: MovementIn, returning: str | None = None):
+def apply_movement(db, payload: MovementIn, returning: str | None = None, *, document_row=None):
     product = db.get(Product, payload.product_id)
     if product is None:
         raise HTTPException(404, "Товар не найден")
@@ -1195,6 +1225,8 @@ def apply_movement(db, payload: MovementIn, returning: str | None = None):
             if payload.kind == "shipment" and batch.expires_at and batch.expires_at < date.today():
                 raise HTTPException(409, "Срок годности партии истек")
             batch.quantity -= payload.quantity
+        else:
+            debit_without_batch(db, product, payload.quantity, payload.kind, document_row)
         active_reservations = select(Reservation.quantity).where(
             Reservation.product_id == product.id, Reservation.status == "active")
         if reservation is not None:

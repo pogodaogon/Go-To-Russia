@@ -254,7 +254,7 @@ def run_line(db, doc, row):
                            batch_number=row["batch_number"], expires_at=row["expires_at"],
                            serial_numbers=row["serial_numbers"], reservation_id=row["reservation_id"],
                            counterparty_id=None if kind in RETURNS else doc.data["counterparty_id"])
-    movement = m.apply_movement(db, payload, kind if kind in RETURNS else None)
+    movement = m.apply_movement(db, payload, kind if kind in RETURNS else None, document_row=row)
     if kind in RETURNS:
         movement.counterparty_id = doc.data["counterparty_id"]
     row.update(movement_id=movement.id, source_location_id=movement.source_location_id,
@@ -299,6 +299,13 @@ def reverse_line(db, doc, row, reference):
         batch.quantity -= move.quantity_delta
         if doc.kind == "receipt" and not later and "previous_batch_price" in row:
             batch.purchase_price = Decimal(row["previous_batch_price"])
+    for debit in row.get("batch_debits", []):
+        restored = db.get(m.Batch, debit["id"])
+        if not restored or restored.product_id != product.id or move.quantity_delta >= 0:
+            raise HTTPException(409, "Не удалось восстановить партию")
+        restored.quantity += Decimal(debit["quantity"])
+    if move.quantity_delta:
+        m.check_batch_balance(db, product)
     if move.quantity_delta and row["serial_numbers"]:
         expected = {"shipment": "shipped", "writeoff": "written_off", "supplier_return": "written_off"}.get(doc.kind, "in_stock")
         units = list(db.scalars(select(m.SerialUnit).where(m.SerialUnit.product_id == product.id,
