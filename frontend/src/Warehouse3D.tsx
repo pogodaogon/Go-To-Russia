@@ -156,6 +156,7 @@ export default function Warehouse3D(props:Props){
   return <div className="vision">
     <div className="welcome"><div><div className="eyebrow">NEXORA VISION</div><h1>3D-склад</h1>
       <p>{demo?'Демонстрационные данные · изменения не сохраняются':'Схема по адресам хранения · автообновление раз в минуту'}</p></div>
+      <button className="filter" onClick={()=>props.go('Цистерны')}>Цистерны</button>
       <button className="filter" onClick={()=>{jump(null);reset();setDemo(!demo)}}>{demo?'К моим складам':'Деморежим'}</button>
     </div>
     {!demo&&(error||!online)&&<p role="alert">Не удалось сверить остатки. {cells&&'Показан предыдущий снимок.'} <button className="filter" onClick={props.refresh}>Повторить</button></p>}

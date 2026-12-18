@@ -1,0 +1,15 @@
+.tanks .panel{padding:18px;margin-block:14px;overflow-wrap:anywhere}
+.tanks canvas{display:block;width:100%;height:clamp(230px,36vw,410px);background:radial-gradient(ellipse,#303955,#101421 80%);border-radius:14px}
+.tank-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tank-controls input[type=range]{min-width:100px;flex:1;accent-color:var(--soft)}
+.tank-controls select{width:auto}
+.tank-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.tank-grid>div{background:#202536;padding:16px;border-radius:10px}
+.tank-grid .tank-controls{margin-top:12px}
+.tanks p,.tanks small{color:var(--muted);margin:8px 0}
+.tanks a{color:var(--soft)}
+.tanks details,.tank-log>div{padding:12px 0;border-top:1px solid var(--border)}
+.tanks summary{cursor:pointer;font-weight:600}
+.tanks meter{width:100%}
+.tank-log{max-height:340px;overflow:auto}
+@media(max-width:760px){.tank-grid{grid-template-columns:1fr}.tanks .welcome{flex-wrap:wrap}.tanks .panel{padding:10px}}

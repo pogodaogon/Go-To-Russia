@@ -1,6 +1,6 @@
 import type {MovementRow} from './ui'
 export type EventRow=Pick<MovementRow,'id'|'kind'|'created_at'|'sku'|'product'|'quantity'|'source_location_id'|'destination_location_id'|'actor'>
-export const actions:Record<string,string>={receipt:'Приёмка',shipment:'Отгрузка',transfer:'Перемещение',opening:'Начальный остаток',writeoff:'Списание',adjustment:'Пересчёт',reversal:'Сторно',customer_return:'Возврат покупателя',supplier_return:'Возврат поставщику'}
+export const actions:Record<string,string>={production_transfer:'Передача в цех',production_return:'Возврат из цеха',production_output:'Выпуск',receipt:'Приёмка',shipment:'Отгрузка',transfer:'Перемещение',opening:'Начальный остаток',writeoff:'Списание',adjustment:'Пересчёт',reversal:'Сторно',customer_return:'Возврат покупателя',supplier_return:'Возврат поставщику'}
 export function stamp(value:string){
   return new Date(/(Z|[+-]\d\d:\d\d)$/.test(value)?value:value+'Z')
 }
