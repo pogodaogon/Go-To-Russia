@@ -13,7 +13,7 @@ import hashlib
 import secrets
 import socket
 
-from fastapi import FastAPI, HTTPException, Header, Query
+from fastapi import FastAPI, Response, HTTPException, Header, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
@@ -62,6 +62,7 @@ class Product(Base):
     sale_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
     track_serial: Mapped[bool] = mapped_column(default=False)
     track_expiry: Mapped[bool] = mapped_column(default=False)
+    archived: Mapped[bool] = mapped_column(default=False, server_default=text('0'))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -73,6 +74,7 @@ class Location(Base):
     shelf: Mapped[str] = mapped_column(String(50), default="")
     bin: Mapped[str] = mapped_column(String(50), default="")
     code: Mapped[str] = mapped_column(String(220), unique=True, index=True)
+    archived: Mapped[bool] = mapped_column(default=False, server_default=text('0'))
 
 
 class Movement(Base):
@@ -122,6 +124,7 @@ class Counterparty(Base):
     email: Mapped[str] = mapped_column(String(200), default="")
     address: Mapped[str] = mapped_column(String(300), default="")
     notes: Mapped[str] = mapped_column(String(1000), default="")
+    archived: Mapped[bool] = mapped_column(default=False, server_default=text('0'))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -263,13 +266,15 @@ async def identify_device(request, call_next):
 
 
 @app.get("/api/batches")
-def batches(expiring_days: int | None = None, authorization: str | None = Header(default=None)):
+def batches(expiring_days: int | None = None, include_empty: bool = False, authorization: str | None = Header(default=None)):
     actor = current_user(authorization)
     with Session() as db:
-        query = select(Batch, Product.name, Product.sku).join(Product).where(Batch.quantity > 0).order_by(Batch.expires_at)
+        query = select(Batch, Product.name, Product.sku).join(Product).order_by(Batch.expires_at)
+        if not include_empty:
+            query = query.where(Batch.quantity > 0)
         rows = db.execute(query).all()
         today = date.today()
-        result = [{"id": b.id, "product": name, "sku": sku, "batch_number": b.batch_number,
+        result = [{"id": b.id, "product_id": b.product_id, "product": name, "sku": sku, "batch_number": b.batch_number,
                    "quantity": b.quantity, "purchase_price": str(b.purchase_price) if actor["finance"] else None,
                    "received_at": b.received_at, "expires_at": b.expires_at} for b, name, sku in rows]
         if expiring_days is not None:
@@ -386,6 +391,9 @@ def run_schema_migrations():
             for table, definitions in {
                 "users": {"full_name": "VARCHAR(120) NOT NULL DEFAULT ''", "finance": "BOOLEAN NOT NULL DEFAULT 0"},
                 "login_sessions": {"device": "VARCHAR(100) NOT NULL DEFAULT ''", "started_at": "DATETIME"},
+                "products": {"archived": "BOOLEAN NOT NULL DEFAULT 0"},
+                "locations": {"archived": "BOOLEAN NOT NULL DEFAULT 0"},
+                "counterparties": {"archived": "BOOLEAN NOT NULL DEFAULT 0"},
             }.items():
                 existing = {column["name"] for column in inspector.get_columns(table)}
                 for field, definition in definitions.items():
@@ -650,6 +658,12 @@ def unassigned_location(db):
 
 
 def change_balance(db, balances, product_id, address, delta):
+    product = db.get(Product, product_id)
+    location = db.get(Location, address)
+    if not product or product.archived:
+        raise HTTPException(409, 'Товар в архиве. Сначала восстановите его')
+    if not location or location.archived:
+        raise HTTPException(409, 'Адрес в архиве. Сначала восстановите его')
     balance = balances.get(address)
     if balance is None:
         balance = LocationStock(product_id=product_id, location_id=address, quantity=Decimal(0))
@@ -698,13 +712,14 @@ def verify_count(db, product, location_id, expected):
 
 def apply_inventory_count(db, payload: CountIn):
     product = db.get(Product, payload.product_id)
-    if product is None:
+    if product is None or product.archived:
         raise HTTPException(404, "Товар не найден")
     require_unit_quantity(product.unit, payload.actual)
     balances = stock_balances(db, product)
     expected = product.quantity
     if payload.location_id is not None:
-        if db.get(Location, payload.location_id) is None:
+        location = db.get(Location, payload.location_id)
+        if location is None or location.archived:
             raise HTTPException(404, "Адрес хранения не найден")
         balance = balances.get(payload.location_id)
         expected = balance.quantity if balance else Decimal(0)
@@ -743,9 +758,9 @@ def inventory_sheet(category: str | None = None, location_id: int | None = None,
     current_user(authorization)
     with Session() as db:
         location = db.get(Location, location_id) if location_id is not None else None
-        if location_id is not None and location is None:
+        if location_id is not None and (location is None or location.archived):
             raise HTTPException(404, "Адрес хранения не найден")
-        query = select(Product).order_by(Product.category, Product.name)
+        query = select(Product).where(Product.archived.is_(False)).order_by(Product.category, Product.name)
         if product_id is not None:
             query = query.where(Product.id == product_id)
         if category:
@@ -792,7 +807,7 @@ def inventory_sheet_submit(payload: CountSheetIn, authorization: str | None = He
 def counterparties(kind: str | None = None, authorization: str | None = Header(default=None)):
     current_user(authorization)
     with Session() as db:
-        query = select(Counterparty).order_by(Counterparty.name)
+        query = select(Counterparty).where(Counterparty.archived.is_(False)).order_by(Counterparty.name)
         if kind in ("supplier", "customer"):
             query = query.where(Counterparty.kind.in_((kind, "both")))
         return [{"id": c.id, "name": c.name, "kind": c.kind, "inn": c.inn, "kpp": c.kpp,
@@ -829,7 +844,7 @@ def update_counterparty(counterparty_id: int, payload: CounterpartyPatch,
     with Session.begin() as db:
         db.execute(text("BEGIN IMMEDIATE"))
         counterparty = db.get(Counterparty, counterparty_id)
-        if counterparty is None:
+        if counterparty is None or counterparty.archived:
             raise HTTPException(404, "Контрагент не найден")
         if changes.get("inn") and db.scalar(select(Counterparty.id).where(
                 Counterparty.inn == changes["inn"], Counterparty.id != counterparty_id)):
@@ -855,7 +870,7 @@ def product_view(product, actor):
 def products(authorization: str | None = Header(default=None)):
     actor = current_user(authorization)
     with Session() as db:
-        items = list(db.scalars(select(Product).order_by(Product.name)))
+        items = list(db.scalars(select(Product).where(Product.archived.is_(False)).order_by(Product.name)))
         values = analytics.stock_values(db, items) if actor["finance"] else {}
         rows = [product_view(item, actor) for item in items]
         for row in rows:
@@ -916,7 +931,7 @@ def update_product(product_id: int, payload: ProductPatch, authorization: str | 
     with Session.begin() as db:
         db.execute(text("BEGIN IMMEDIATE"))
         product = db.get(Product, product_id)
-        if product is None:
+        if product is None or product.archived:
             raise HTTPException(404, "Товар не найден")
         unit = changes.get("unit", product.unit)
         require_unit_quantity(unit, product.quantity)
@@ -938,12 +953,16 @@ def update_product(product_id: int, payload: ProductPatch, authorization: str | 
 
 
 @app.get("/api/stock/by-location")
-def stock_by_location(authorization: str | None = Header(default=None)):
+def stock_by_location(response: Response, authorization: str | None = Header(default=None)):
     current_user(authorization)
     with Session() as db:
+        db.execute(text("BEGIN"))
+        last = db.scalar(select(Movement.id).order_by(Movement.id.desc()).limit(1))
+        response.headers["X-Last-Movement"] = str(last or 0)
         rows = db.execute(select(LocationStock, Product.name, Product.sku, Location.code)
                           .join(Product, Product.id == LocationStock.product_id)
                           .join(Location, Location.id == LocationStock.location_id)
+                          .where(Product.archived.is_(False), Location.archived.is_(False))
                           .order_by(Location.code, Product.name)).all()
         return [{"product_id": row.product_id, "product": name, "sku": sku, "location_id": row.location_id,
                  "location": code, "quantity": row.quantity} for row, name, sku, code in rows]
@@ -954,7 +973,7 @@ def locations(authorization: str | None = Header(default=None)):
     current_user(authorization)
     with Session() as db:
         return [{"id": x.id, "warehouse": x.warehouse, "rack": x.rack, "shelf": x.shelf, "bin": x.bin, "code": x.code}
-                for x in db.scalars(select(Location).order_by(Location.code))]
+                for x in db.scalars(select(Location).where(Location.archived.is_(False)).order_by(Location.code))]
 
 
 @app.post("/api/locations", status_code=201)
@@ -979,10 +998,14 @@ def create_location(payload: LocationIn, authorization: str | None = Header(defa
 def movements(authorization: str | None = Header(default=None)):
     actor = current_user(authorization)
     with Session() as db:
+        actors = {}
+        if actor["role"] in ("admin", "manager"):
+            actors = dict(db.execute(select(AuditLog.entity_id, AuditLog.actor)
+                                     .where(AuditLog.entity == "movement")).all())
         rows = db.execute(select(Movement, Product.name, Product.sku, Counterparty.name)
                           .join(Product).outerjoin(Counterparty, Movement.counterparty_id == Counterparty.id)
                           .order_by(Movement.created_at.desc())).all()
-        return [{"id": m.id, "product_id": m.product_id, "product": name, "sku": sku,
+        return [{"id": m.id, "actor": actors.get(m.id), "product_id": m.product_id, "product": name, "sku": sku,
                  "counterparty_id": m.counterparty_id, "counterparty": counterparty,
                  "reservation_id": m.reservation_id, "source_location_id": m.source_location_id,
                  "destination_location_id": m.destination_location_id, "batch_number": m.batch_number,
@@ -997,8 +1020,10 @@ def reservations(authorization: str | None = Header(default=None)):
     current_user(authorization)
     with Session() as db:
         rows = db.execute(select(Reservation, Product.name, Product.sku).join(Product).order_by(Reservation.created_at.desc())).all()
+        production_ids = set(db.scalars(select(material_requests.RequestReservation.reservation_id)))
         return [{"id": r.id, "product_id": r.product_id, "product": name, "sku": sku,
-                 "order_reference": r.order_reference, "quantity": r.quantity, "status": r.status, "created_at": r.created_at}
+                 "order_reference": r.order_reference, "quantity": r.quantity, "status": r.status, "created_at": r.created_at,
+                 "is_production": r.id in production_ids}
                 for r, name, sku in rows]
 
 
@@ -1010,7 +1035,7 @@ def create_reservation(payload: ReservationIn, authorization: str | None = Heade
     with Session.begin() as db:
         db.execute(text("BEGIN IMMEDIATE"))
         product = db.get(Product, payload.product_id)
-        if product is None:
+        if product is None or product.archived:
             raise HTTPException(404, "Товар не найден")
         require_unit_quantity(product.unit, payload.quantity)
         already_reserved = reserved_quantity(db, product.id)
@@ -1034,6 +1059,8 @@ def release_reservation(reservation_id: int, authorization: str | None = Header(
         reservation = db.get(Reservation, reservation_id)
         if reservation is None:
             raise HTTPException(404, "Резерв не найден")
+        if db.scalar(select(material_requests.RequestReservation.id).where(material_requests.RequestReservation.reservation_id == reservation.id)):
+            raise HTTPException(409, "Резерв производственной заявки снимается через её отклонение или передачу материалов")
         if reservation.status != "active":
             raise HTTPException(409, "Резерв уже завершен")
         reservation.status = "released"
@@ -1059,6 +1086,8 @@ def apply_movement(db, payload: MovementIn, returning: str | None = None):
     product = db.get(Product, payload.product_id)
     if product is None:
         raise HTTPException(404, "Товар не найден")
+    if product.archived:
+        raise HTTPException(409, "Товар находится в архиве. Сначала восстановите его")
     require_unit_quantity(product.unit, payload.quantity)
     if payload.purchase_price is None:
         payload.purchase_price = product.purchase_price
@@ -1080,7 +1109,7 @@ def apply_movement(db, payload: MovementIn, returning: str | None = None):
         raise HTTPException(422, "Для списания или отгрузки товара по сроку укажите партию")
     if payload.counterparty_id is not None:
         counterparty = db.get(Counterparty, payload.counterparty_id)
-        if counterparty is None:
+        if counterparty is None or counterparty.archived:
             raise HTTPException(404, "Контрагент не найден")
         allowed = ("supplier", "both") if payload.kind == "receipt" else ("customer", "both") if payload.kind == "shipment" else ()
         if counterparty.kind not in allowed:
@@ -1092,6 +1121,8 @@ def apply_movement(db, payload: MovementIn, returning: str | None = None):
         reservation = db.get(Reservation, payload.reservation_id)
         if reservation is None or reservation.status != "active" or reservation.product_id != product.id:
             raise HTTPException(409, "Активный резерв для этого товара не найден")
+        if db.scalar(select(material_requests.RequestReservation.id).where(material_requests.RequestReservation.reservation_id == reservation.id)):
+            raise HTTPException(409, "Резерв производственной заявки нельзя отгрузить покупателю")
         if payload.quantity > reservation.quantity:
             raise HTTPException(409, "Количество отгрузки превышает резерв")
     balances = stock_balances(db, product)
@@ -1114,8 +1145,11 @@ def apply_movement(db, payload: MovementIn, returning: str | None = None):
     for address, delta in ((payload.source_location_id, -payload.quantity),
                            (payload.destination_location_id, payload.quantity)):
         if address is not None:
-            if db.get(Location, address) is None:
+            location = db.get(Location, address)
+            if location is None:
                 raise HTTPException(404, "Адрес хранения не найден")
+            if location.archived:
+                raise HTTPException(409, "Адрес находится в архиве. Сначала восстановите его")
             change_balance(db, balances, product.id, address, delta)
 
     if payload.kind == "receipt" and payload.batch_number:
@@ -1201,6 +1235,9 @@ def apply_movement(db, payload: MovementIn, returning: str | None = None):
     if payload.purchase_price is not None and payload.kind == "receipt":
         details += f", закупочная цена {payload.purchase_price}"
     record_audit(db, movement.kind, "movement", movement.id, details)
+    if payload.kind == "receipt":
+        db.flush()
+        material_requests.reserve_waiting_for_product(db, product.id)
     return movement
 
 
@@ -1348,4 +1385,4 @@ def stock_report_pdf(authorization: str | None = Header(default=None)):
 
 
 # Register document models and routes before the application lifespan starts.
-from . import backups, documents, imports, labels, security, analytics
+from . import backups, documents, imports, labels, security, analytics, production, material_requests, deletion

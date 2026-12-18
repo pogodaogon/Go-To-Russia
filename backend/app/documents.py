@@ -139,13 +139,13 @@ def fill(db, doc, draft, actor=None):
     if draft.counterparty_id is not None:
         party = db.get(m.Counterparty, draft.counterparty_id)
         expected = "supplier" if doc.kind in ("purchase_order", "receipt", "supplier_return") else "customer"
-        if not party or party.kind not in (expected, "both") or doc.kind in ("transfer", "inventory", "writeoff"):
+        if not party or party.archived or party.kind not in (expected, "both") or doc.kind in ("transfer", "inventory", "writeoff"):
             raise HTTPException(422, "Проверьте контрагента")
         data.update(party=party.name, inn=party.inn, address=party.address, kpp=party.kpp)
     total = Decimal(0)
     for index, row in enumerate(data["lines"], 1):
         product = db.get(m.Product, row["product_id"])
-        if not product:
+        if not product or product.archived:
             raise HTTPException(422, f"Строка {index}: товар не найден")
         quantity = Decimal(row["quantity"])
         m.require_unit_quantity(product.unit, quantity)
@@ -183,7 +183,7 @@ def addresses(db, row):
         key = row[field + "_location_id"]
         if key is not None:
             loc = db.get(m.Location, key)
-            if not loc:
+            if not loc or loc.archived:
                 raise HTTPException(422, "Адрес хранения не найден")
             row[field] = loc.code
 
@@ -266,6 +266,13 @@ def reverse_line(db, doc, row, reference):
         return
     move = db.get(m.Movement, row["movement_id"])
     product = db.get(m.Product, move.product_id)
+    if not product or product.archived:
+        raise HTTPException(409, "Товар в архиве. Сначала восстановите его")
+    for location_id in (move.source_location_id, move.destination_location_id):
+        if location_id:
+            location = db.get(m.Location, location_id)
+            if not location or location.archived:
+                raise HTTPException(409, "Адрес в архиве. Сначала восстановите его")
     balances = m.stock_balances(db, product)
     if move.quantity_delta > 0 and product.quantity - move.quantity_delta < m.reserved_quantity(db, product.id):
         raise HTTPException(409, f"{product.sku}: недостаточно свободного товара для отмены")

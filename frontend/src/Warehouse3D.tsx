@@ -1,3 +1,4 @@
+import {rewind,stamp,actions,type EventRow} from "./timeline"
 import {useEffect,useRef,useState} from 'react'
 import {Box, Minus, Plus, RotateCcw, Scan, Search, RefreshCw} from 'lucide-react'
 import {warehouseScene, colors, type Slot} from './warehouseScene'
@@ -8,7 +9,7 @@ type Place={id:number,code:string,warehouse?:string,rack?:string,shelf?:string,b
 type Balance={location_id:number,product_id:number,quantity:number|string}
 type Item={name:string,sku:string,barcode?:string|null,quantity:number,unit:string,low:boolean,expiry?:string,held:boolean}
 type Cell=Slot & {code:string,warehouse:string,items:Item[]}
-type Props={locations:Place[],products:Product[],batches:ExpiryBatch[],holds:{product_id:number,status:string}[],
+type Props={moves:EventRow[],locations:Place[],products:Product[],batches:ExpiryBatch[],holds:{product_id:number,status:string}[],
   token:string,online:boolean,refresh:()=>Promise<void>,go:(name:string,sku?:string)=>void}
 const labels={ok:'В наличии',low:'Мало',expiry:'Срок ≤ 30 дней',hold:'Есть резерв',empty:'Свободно'}
 const demoCells:Cell[]=Array.from({length:48},(_,i)=>{
@@ -39,10 +40,37 @@ function makeCells({locations,products,batches,holds}:Props,stock:Balance[]):Cel
   })
 }
 
+const demoMoves:EventRow[]=[]
+for(const cell of demoCells){
+  const p=cell.items[0]
+  if(!p)continue
+  const add=(kind:string,quantity:number,from:number|null,to:number|null)=>{
+    const id=demoMoves.length+1
+    demoMoves.push({id,sku:p.sku,product:p.name,quantity,kind,actor:id%2?'Анна':'Иван',
+      created_at:new Date(Date.UTC(2026,11,17,6,id*7)).toISOString(),source_location_id:from,destination_location_id:to})
+  }
+  if(cell.id%3===0){
+    add('receipt',p.quantity,null,1)
+    add('transfer',p.quantity,1,cell.id)
+  }else{
+    add('receipt',p.quantity+3,null,cell.id)
+    add('shipment',3,cell.id,null)
+  }
+}
+function timelineLabel(e:EventRow,places:Map<number,string>){
+  const address=(id?:number|null)=>id?places.get(id)||'Другой склад':'Вне склада'
+  return [stamp(e.created_at).toLocaleString('ru-RU'),actions[e.kind]||e.kind,e.product+' × '+e.quantity,
+    address(e.source_location_id)+' → '+address(e.destination_location_id),e.actor].filter(Boolean).join(' · ')
+}
+
 export default function Warehouse3D(props:Props){
   const [demo,setDemo]=useState(false),[warehouse,setWarehouse]=useState(''),[query,setQuery]=useState('')
   const [cells,setCells]=useState<Cell[]>(),[error,setError]=useState(false),[unsupported,setUnsupported]=useState(false)
   const [selected,select]=useState(0),[filter,setFilter]=useState(''),[time,setTime]=useState('')
+  const [history,setHistory]=useState<EventRow[]>([])
+  const [cursor,seek]=useState<number|null>(null),[playing,play]=useState(false),[speed,setSpeed]=useState(1)
+  const [catalog,setCatalog]=useState(new Map<string,Item>())
+  const [missing,setMissing]=useState(false)
   const canvas=useRef<HTMLCanvasElement>(null)
   const view=useRef<ReturnType<typeof warehouseScene>|null>(null)
   const {token,locations,online}=props
@@ -59,6 +87,13 @@ export default function Warehouse3D(props:Props){
         for(const row of data)sum.set(row.product_id,(sum.get(row.product_id)||0)+Number(row.quantity))
         const mismatch=props.products.some(p=>Math.abs(p.quantity-(sum.get(p.id)||0))>.0001)
         if(mismatch||sum.size>props.products.length)throw Error()
+        const ordered=[...props.moves].sort((a,b)=>a.id-b.id)
+        const last=r.headers.get('X-Last-Movement')
+        if(last!==null&&Number(last)!==(ordered.at(-1)?.id||0))throw Error()
+        const moves=ordered.filter(m=>m.source_location_id||m.destination_location_id)
+        setMissing(moves.length!==ordered.length)
+        setHistory(moves)
+        setCatalog(new Map(props.products.map(p=>[p.sku,{...p,low:false,held:false}])))
         setCells(result);setError(false);setTime(new Date().toLocaleTimeString('ru-RU'))
       }).catch(()=>{if(!controller.signal.aborted)setError(true)})
     return ()=>controller.abort()
@@ -66,7 +101,23 @@ export default function Warehouse3D(props:Props){
   const all=demo?demoCells:cells||[]
   const names=[...new Set(all.map(c=>c.warehouse))]
   const current=names.includes(warehouse)?warehouse:names[0]
-  const rows=all.filter(c=>c.warehouse===current)
+  const live=all.filter(c=>c.warehouse===current)
+  const ids=new Map(all.map(c=>[c.id,c.code]))
+  const local=new Set(live.map(c=>c.id))
+  const events=(demo?demoMoves:history).filter(e=>local.has(e.source_location_id||0)||local.has(e.destination_location_id||0))
+  const end=events.length, pos=Math.min(cursor??end,end)
+  const past=cursor!==null
+  const snapshot=past?rewind(live,events,pos,demo?new Map(demoCells.flatMap(c=>c.items.map(p=>[p.sku,p] as const))):catalog):null
+  const rows:Cell[]=snapshot?live.map(c=>{
+    const items=[...snapshot.stock.get(c.id)!.values()].map(p=>({...p,held:false,low:false,expiry:undefined}))
+    return {...c,items,state:items.length?'ok':'empty'}
+  }):live
+  const event=events[playing?pos:pos-1]
+  function jump(n:number|null){play(false);seek(n);setFilter('');select(0)}
+  function toggle(){
+    if(playing){play(false);return}
+    view.current?.reset();jump(pos>=end?Math.max(0,end-30):pos);play(true)
+  }
   const active=rows.find(c=>c.id===selected)
   const key=JSON.stringify(rows.map(({id,rack,shelf,bin,state})=>({id,rack,shelf,bin,state})))
   useEffect(()=>{
@@ -78,6 +129,26 @@ export default function Warehouse3D(props:Props){
     return ()=>{view.current?.dispose();view.current=null}
   },[key,demo])
   useEffect(()=>{view.current?.select(selected)},[key,selected,demo])
+  const latest=events.at(-1)?.id||0
+  const seen=useRef({current,demo,latest})
+  useEffect(()=>{
+    const previous=seen.current
+    seen.current={current,demo,latest}
+    if(!past&&!demo&&!previous.demo&&previous.current===current&&latest>previous.latest){
+      const e=events.at(-1)!
+      const stop=view.current?.animate(e.source_location_id||0,e.destination_location_id||0,1200)
+      const timer=setTimeout(()=>stop?.(),1300)
+      return ()=>{clearTimeout(timer);stop?.()}
+    }
+  },[latest,current,demo,key,past])
+  useEffect(()=>{
+    if(!playing)return
+    if(!event){play(false);return}
+    const duration=1100/speed
+    const stop=view.current?.animate(event.source_location_id||0,event.destination_location_id||0,duration)
+    const timer=setTimeout(()=>{seek(pos+1);if(pos+1>=end)play(false)},duration+50)
+    return ()=>{clearTimeout(timer);stop?.()}
+  },[playing,pos,speed,key,end])
   const q=query.trim().toLowerCase()
   const matches=rows.filter(c=>(!filter||c.state===filter)&&[c.code,'NXLOC'+c.id,...c.items.flatMap(p=>[p.name,p.sku,p.barcode||''])].some(s=>s.toLowerCase().includes(q)))
   function reset(){select(0);setFilter('');setQuery('');view.current?.reset()}
@@ -85,17 +156,37 @@ export default function Warehouse3D(props:Props){
   return <div className="vision">
     <div className="welcome"><div><div className="eyebrow">NEXORA VISION</div><h1>3D-склад</h1>
       <p>{demo?'Демонстрационные данные · изменения не сохраняются':'Схема по адресам хранения · автообновление раз в минуту'}</p></div>
-      <button className="filter" onClick={()=>{reset();setDemo(!demo)}}>{demo?'К моим складам':'Деморежим'}</button>
+      <button className="filter" onClick={()=>{jump(null);reset();setDemo(!demo)}}>{demo?'К моим складам':'Деморежим'}</button>
     </div>
     {!demo&&(error||!online)&&<p role="alert">Не удалось сверить остатки. {cells&&'Показан предыдущий снимок.'} <button className="filter" onClick={props.refresh}>Повторить</button></p>}
     {!rows.length?<div className="panel">{cells?'Адресов пока нет. ':error||!online?'Нет данных':'Загрузка…'}
       {cells&&<button className="filter" onClick={()=>props.go('Склад')}>Открыть склад</button>}</div>:
     <div className="panel vx-panel">
       <div className="vx-bar">
-        <select aria-label="Склад" value={current} onChange={e=>{reset();setWarehouse(e.target.value)}}>{names.map(n=><option key={n}>{n}</option>)}</select>
+        <select aria-label="Склад" value={current} onChange={e=>{jump(null);reset();setWarehouse(e.target.value)}}>{names.map(n=><option key={n}>{n}</option>)}</select>
         <span>Занято {rows.filter(c=>c.items.length).length} из {rows.length}</span>
         {!demo&&<button title="Обновить" onClick={props.refresh}><RefreshCw size={15}/> {time}</button>}
       </div>
+      <section className="vx-time">
+        <div><b>Машина времени</b>
+          <button disabled={!end} onClick={toggle}>{playing?'Ⅱ Пауза':pos===end?'▶ Последние '+Math.min(30,end):'▶ Продолжить'}</button>
+          <button disabled={!pos} onClick={()=>jump(pos-1)} title="Назад">‹</button>
+          <input type="range" min="0" max={end} value={pos} aria-label="История склада" onChange={e=>jump(+e.target.value)}/>
+          <button disabled={pos===end} onClick={()=>jump(pos+1)} title="Вперёд">›</button>
+          <span>{pos} / {end}</span>
+          <select aria-label="Скорость" value={speed} onChange={e=>setSpeed(+e.target.value)}>{[.5,1,2,4].map(v=><option key={v} value={v}>{v}×</option>)}</select>
+          <button aria-pressed={!past} onClick={()=>jump(null)}>Сейчас</button>
+        </div>
+        {end>0&&<label>Перейти к моменту <input type="datetime-local" key={current} step="1" onChange={e=>{
+          if(!e.target.value)return
+          const at=new Date(e.target.value).getTime()
+          const next=events.findIndex(row=>stamp(row.created_at).getTime()>at)
+          jump(next<0?end:next)
+        }}/></label>}
+        <p>{!end?'Нет адресных движений':event?timelineLabel(event,ids):'До первого адресного движения'}</p>
+        {past&&<small>Архив · только количество по адресам · шаг соответствует одной операции</small>}
+        {((missing&&!demo)||snapshot?.incomplete)&&<p role="alert">История неполная. Часть движений нельзя восстановить по адресам.</p>}
+      </section>
       <div className="vx-layout">
         <div className="vx-scene">
           <canvas ref={canvas} aria-label="Трёхмерная схема склада"/>
@@ -121,7 +212,7 @@ export default function Warehouse3D(props:Props){
             {!matches.length&&<p>Совпадений нет</p>}</div>
         </div>
       </div>
-      <div className="vx-key">{(Object.keys(colors) as Slot['state'][]).map(k=><button key={k} aria-pressed={filter===k} onClick={()=>{setFilter(filter===k?'':k);select(0)}}><i style={{background:colors[k]}}/>{labels[k]}</button>)}</div>
+      <div className="vx-key">{((past?["ok","empty"]:Object.keys(colors)) as Slot['state'][]).map(k=><button key={k} aria-pressed={filter===k} onClick={()=>{setFilter(filter===k?'':k);select(0)}}><i style={{background:colors[k]}}/>{labels[k]}</button>)}</div>
     </div>}
     <p>Цвет показывает приоритетный статус товара по всем складам. Резервы и сроки партий в NEXORA учитываются без привязки к ячейке. Количество указано в карточке ячейки.</p>
   </div>

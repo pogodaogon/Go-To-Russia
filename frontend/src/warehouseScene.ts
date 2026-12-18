@@ -133,7 +133,42 @@ export function warehouseScene(canvas:HTMLCanvasElement,rows:Slot[],pick:(id:num
   }
   canvas.addEventListener('pointerdown',down)
   canvas.addEventListener('pointerup',up)
-  return {reset,
+  let disposed=false
+  function animate(from:number,to:number,ms:number){
+    const a=positions.get(from),b=positions.get(to)
+    if(!a&&!b||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const color=a&&b?0xb59aff:a?0xff9358:0x43f6c3
+    const material=new T.MeshBasicMaterial({color,depthTest:false,transparent:true})
+    const cargo=new T.Mesh(cube,material)
+    cargo.renderOrder=13
+    const start=a||new T.Vector3(-W*.42,.5,D*.41)
+    const end=b||new T.Vector3(W*.42,.5,D*.41)
+    const mid=start.clone().lerp(end,.5)
+    mid.y=Math.max(start.y,end.y)+1.2
+    mid.z+=1
+    const path=new T.CatmullRomCurve3([start,mid,end])
+    const trail=new T.Line(new T.BufferGeometry().setFromPoints(path.getPoints(48)),
+      new T.LineDashedMaterial({color,dashSize:.14,gapSize:.09,transparent:true,opacity:.85,depthTest:false}))
+    trail.computeLineDistances();trail.renderOrder=12
+    scene.add(cargo,trail)
+    const began=performance.now()
+    let frame=0
+    function tick(){
+      const t=Math.min(1,(performance.now()-began)/ms)
+      path.getPointAt(t*t*(3-2*t),cargo.position)
+      cargo.scale.setScalar(.35+.35*Math.sin(Math.PI*t))
+      cargo.rotation.y=t*Math.PI
+      draw()
+      if(t<1)frame=requestAnimationFrame(tick)
+    }
+    tick()
+    return ()=>{
+      cancelAnimationFrame(frame);scene.remove(cargo,trail)
+      trail.geometry.dispose();trail.material.dispose();material.dispose()
+      if(!disposed)draw()
+    }
+  }
+  return {reset,animate,
     select(id:number,focus=false){
       const pos=positions.get(id)
       outline.visible=!!pos
@@ -153,6 +188,7 @@ export function warehouseScene(canvas:HTMLCanvasElement,rows:Slot[],pick:(id:num
       camera.updateProjectionMatrix();draw()
     },
     dispose(){
+      disposed=true
       observer.disconnect();controls.dispose()
       canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up)
       labels.forEach(l=>{l.material.map?.dispose();l.material.dispose()})

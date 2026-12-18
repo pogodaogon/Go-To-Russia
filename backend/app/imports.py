@@ -165,8 +165,12 @@ def plan(db, kind, records, required):
             location = locations.get(address.casefold())
             if address and not location:
                 raise ValueError("Неизвестный код адреса. Сначала загрузите адреса хранения")
+            if location and location.archived:
+                raise ValueError("Адрес находится в архиве. Сначала восстановите его")
             sku = fields.get("sku", "").casefold()
             product = products.get(sku)
+            if product and product.archived and kind in ("prices", "stock"):
+                raise ValueError("Товар находится в архиве. Сначала восстановите его")
             keys = []
             amount = Decimal(0)
             if kind == "parties":

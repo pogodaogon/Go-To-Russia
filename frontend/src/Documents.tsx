@@ -36,7 +36,7 @@ type Props = {
   products: {id:number, name:string, sku:string, unit:string, quantity:number, barcode?:string|null, purchase_price:string, sale_price:string,
              track_serial?:boolean, track_expiry?:boolean}[],
   locations: {id:number,code:string}[], parties: {id:number,name:string,kind:string}[],
-  reservations: {id:number,product_id:number,order_reference:string,quantity:number,status:string}[]
+  reservations: {id:number,product_id:number,order_reference:string,quantity:number,status:string,is_production?:boolean}[]
 }
 const money = (value: string | number) => Number(value).toLocaleString('ru-RU', {style:'currency',currency:'RUB'})
 const today = () => new Date().toLocaleDateString('sv-SE')
@@ -64,6 +64,8 @@ function fromBasis(doc:Doc, docs:Doc[]) {
 
 export function Documents({online,revision,finance,token,device,products,locations,parties,reservations,role,refresh}:Props){
   const [docs,setDocs]=useState<Doc[]>([])
+  const [batchHistory,setBatchHistory]=useState<{id:number;product_id:number;batch_number:string}[]>([])
+  useEffect(()=>{fetch('/api/batches?include_empty=true',{headers:{Authorization:'Bearer '+token}}).then(r=>r.ok?r.json():[]).then(setBatchHistory).catch(()=>setBatchHistory([]))},[token,revision])
   const [selected,select]=useState<number>()
   const [form,setForm]=useState<Form>()
   const [query,search]=useState('')
@@ -186,7 +188,7 @@ export function Documents({online,revision,finance,token,device,products,locatio
               <option value="">Не указан</option>
               {parties.filter(p=>p.kind==='both'||p.kind===(supplier?'supplier':'customer')).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
             </select></label>}
-            <label>Примечание<input maxLength={500} value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/></label>
+            <label>Примечание<input placeholder="Например: Поставка по заказу" maxLength={500} value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/></label>
           </div>
           {!form.basis_id&&<Scanner products={products} locations={locations}
             onProduct={product=>{
@@ -220,7 +222,7 @@ export function Documents({online,revision,finance,token,device,products,locatio
                 <option value="">{count?'Весь остаток':k==='transfer'?'Выберите ячейку':'Автоматически'}</option>
                 {locations.map(l=><option key={l.id} value={l.id}>{l.code}</option>)}
               </select></label>
-            const options=reservations.filter(a=>a.product_id===r.product_id&&(a.status==='active'||a.id===r.reservation_id))
+            const options=reservations.filter(a=>!a.is_production&&a.product_id===r.product_id&&(a.status==='active'||a.id===r.reservation_id))
             return <div key={i} className="panel doc-item">
               <div className="doc-bar"><b>Позиция {i+1}</b>
                 {finance&&!count&&<span>{money(Number(lineCents(r))/100)}</span>}
@@ -243,7 +245,7 @@ export function Documents({online,revision,finance,token,device,products,locatio
                 {outgoing&&address('source_location_id',count?'Ячейка':'Откуда')}
                 {incoming&&address('destination_location_id','Куда')}
                 {(returned||['receipt','shipment','writeoff'].includes(k))&&<>
-                  <label>Партия<input disabled={returned} maxLength={100} value={r.batch_number} onChange={e=>changeLine(i,{batch_number:e.target.value})}/></label>
+                  <label>Партия<input list={'document-batches-'+i} placeholder="Выберите или введите номер" disabled={returned} maxLength={100} value={r.batch_number} onChange={e=>changeLine(i,{batch_number:e.target.value})}/><datalist id={'document-batches-'+i}>{batchHistory.filter(b=>b.product_id===r.product_id).map(b=><option key={b.id} value={b.batch_number}/>)}</datalist></label>
                   {k==='receipt'&&<label>Годен до<input type="date" value={r.expires_at||''} onChange={e=>changeLine(i,{expires_at:e.target.value||null})}/></label>}
                   {(product?.track_serial||r.serial_numbers.length>0)&&<label className="doc-product">Серийные номера
                     <textarea rows={2} placeholder="По одному в строке" value={r.serial_numbers.join('\n')}
@@ -252,7 +254,7 @@ export function Documents({online,revision,finance,token,device,products,locatio
                 {k==='shipment'&&options.length>0&&<label>Резерв<select value={r.reservation_id||''} onChange={e=>changeLine(i,{reservation_id:Number(e.target.value)||null})}>
                   <option value="">Без резерва</option>{options.map(a=><option key={a.id} value={a.id}>{a.order_reference} · {a.quantity}</option>)}
                 </select></label>}
-                <label>Комментарий<input maxLength={500} value={r.note} onChange={e=>changeLine(i,{note:e.target.value})}/></label>
+                <label>Комментарий<input placeholder="Например: Пересчитано вручную" maxLength={500} value={r.note} onChange={e=>changeLine(i,{note:e.target.value})}/></label>
               </div>
             </div>
           })}

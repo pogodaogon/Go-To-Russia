@@ -11,11 +11,12 @@ const path=require('node:path')
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
   const products=[
-   {id:1,name:'Мука',unit:'кг',sku:'A1',barcode:'001',quantity:6,sale_price:'20'},
+   {id:1,name:'Мука',unit:'кг',sku:'A1',barcode:'001',quantity:6,minimum_quantity:3,sale_price:'20'},
    {id:2,name:'Чай',unit:'шт.',sku:'B2',quantity:4,sale_price:'50'}]
   const fixtures={'auth/me':{username:'qa',role:'sales',finance:true},products,
     locations:[{id:1,warehouse:'Центр',code:'Центр-A-1-1',rack:'A',shelf:'1',bin:'1'},{id:2,warehouse:'Юг',code:'Юг'}],
     'stock/by-location':[{product_id:1,quantity:6,location_id:1},{product_id:2,quantity:4,location_id:2}],
+    movements:[{id:1,sku:'A1',product:'Мука',source_location_id:1,kind:'shipment',quantity:30,created_at:new Date().toISOString()}],
     reservations:[{product_id:1,status:'active',quantity:'2'}]}
   await p.addInitScript(()=>localStorage.setItem('nexora-token','test'))
   await p.route('**/*',r=>{
@@ -25,7 +26,16 @@ const path=require('node:path')
    return r.fulfill({path:path.join(__dirname,'../frontend/dist',url.pathname==='/'?'index.html':url.pathname)})
   })
   await p.goto('http://localhost/')
+  await p.locator('aside').getByTitle('Помощник').click()
+  await p.getByText('К закупке 6 кг',{exact:false}).waitFor()
+  await p.getByLabel('Вопрос помощнику').fill('Что закупить на 14 дней A1?')
+  await p.getByTitle('Спросить').click()
+  await p.getByText('К закупке 13 кг',{exact:false}).waitFor()
   await p.locator('aside').getByTitle('3D-склад').click()
+  await p.getByTitle('Назад',{exact:true}).click()
+  await p.locator('.vx-list button').first().click()
+  await p.getByText('Мука · 36 кг').waitFor()
+  await p.getByText('Сейчас',{exact:true}).click()
   await p.locator('.vx-list button').first().click()
   await p.getByText('Мука · 6 кг').waitFor()
   await p.getByText('Есть активный резерв').waitFor()
@@ -38,6 +48,15 @@ const path=require('node:path')
   await p.waitForTimeout(450)
   if(process.env.VISION_SHOT)await p.screenshot({path:process.env.VISION_SHOT})
   assert.equal(await p.locator('.vx-list button').count(),48)
+  const slider=p.getByLabel('История склада')
+  await p.getByLabel('Перейти к моменту').fill('2026-12-17T09:08:00')
+  await slider.press('Home')
+  await p.getByText('Занято 0 из 48').waitFor()
+  await p.getByLabel('Скорость').selectOption('4')
+  await p.getByText('▶ Продолжить').click()
+  await p.waitForFunction(()=>Number(document.querySelector('.vx-time input').value)>=4)
+  await p.getByText('Ⅱ Пауза').click()
+  await p.getByText('Сейчас',{exact:true}).click()
   const search=p.locator('.vx-side input')
   await search.fill('DEMO-101')
   await search.press('Enter')
@@ -53,6 +72,6 @@ const path=require('node:path')
   await p.getByText('К моим складам').click()
   assert.deepEqual(errors,[])
   assert.deepEqual(writes,[])
-  console.log('OK: warehouse, stock, reservations, demo, search, picking, mobile')
+  console.log('OK: assistant, history, playback, warehouse, stock, reservations, demo, search, picking, mobile')
  }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})
