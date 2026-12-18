@@ -36,8 +36,8 @@ export function StockMix({items}:{items:{name:string,stock:number,minimum:number
   const groups=['Нет остатка','Всё в резерве','На минимуме','Выше минимума']
   const rows=items.map(p=>({...p,group:p.stock<=0?0:p.free<=0?1:+p.free<=+p.minimum?2:3}))
   return <section className="panel nx-mix">
-    <h2>Доступность запасов</h2>
-    <Ring colors={["#ff839c","#94a4ff","#ffbd65","#45daba"]} unit="позиций" selected={picked} onPick={i=>pick(i===picked?-1:i)}
+    <h2>Доступность запасов</h2><small>Только активный каталог</small>
+    <Ring colors={["#ff839c","#94a4ff","#ffbd65","#45daba"]} unit="поз." selected={picked} onPick={i=>pick(i===picked?-1:i)}
       slices={groups.map((name,i)=>({name,value:rows.filter(r=>r.group===i).length}))}/>
     <p>{picked<0?'Выберите группу, чтобы увидеть товары':rows.filter(r=>r.group===picked).map(r=>r.name).join(' · ')||'Нет позиций в группе'}</p>
   </section>

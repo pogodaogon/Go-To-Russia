@@ -62,7 +62,7 @@ function exportRows(name:string,headers:string[],rows:string[][]){
   setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 
-export function Analytics({token}:{token:string}){
+export function Analytics({token,products}:{token:string,products:{sku:string}[]}){
   const [filters,setFilters]=useState({date_from:localDay(-29),date_to:localDay(),category:'',lead:'7',cover:'14',idle:'90'})
   const [request,apply]=useState(filters)
   const [data,setData]=useState<Data>()
@@ -90,6 +90,7 @@ export function Analytics({token}:{token:string}){
       onChange={e=>setFilters({...filters,[key]:e.target.value})}/></label>
   }
   const items=data?.rows||[]
+  const activeSkus=new Set(products.map(p=>p.sku))
   const orders=[...items].sort((a,b)=>Number(b.urgent)-Number(a.urgent)||Number(b.order>0)-Number(a.order>0)||b.budget-a.budget)
   const still=items.filter(x=>x.stagnant).sort((a,b)=>b.value-a.value)
   const losses=items.filter(x=>x.written>0).sort((a,b)=>b.loss-a.loss)
@@ -139,7 +140,7 @@ export function Analytics({token}:{token:string}){
           {label}<strong>{value}</strong><small>{note}</small>
         </button>)}
       </section>
-      <div className="insight-charts"><Trend data={data}/><StockMix items={items}/></div>
+      <div className="insight-charts"><Trend data={data}/><StockMix items={items.filter(r=>activeSkus.has(r.sku))}/></div>
       {items.some(x=>x.sales>0)&&<>
         <section className="panel">
           <h2>Лидеры по сумме отгрузок</h2>
